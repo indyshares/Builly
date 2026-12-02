@@ -1,8 +1,18 @@
 Thai | [English](README-EN.md)
 ---
+
 ### ☕ Support INDY SHARES
-Enjoying this repo? [Buy me a coffee](https://indyshares.gumroad.com/coffee) to fuel future builds!  
-ชอบโปรเจกต์นี้ไหมครับ? [เลี้ยงกาแฟเป็นกำลังใจ](https://indyshares.gumroad.com/coffee) ให้ผมมีแรงทำต่อได้เลย ☕✨
+
+If INDY SHARES has been useful to you, consider supporting its development with a cup of coffee. Every little contribution means a lot and helps keep new ideas, improvements, and future builds coming.
+
+โปรเจกต์นี้จะเติบโตต่อไปได้ด้วยกำลังใจจากทุกคน ❤️
+
+หาก INDY SHARES เป็นประโยชน์กับคุณ สามารถร่วมสนับสนุนและส่งกำลังใจเล็ก ๆ น้อย ๆ ผ่านการเลี้ยงกาแฟให้ผมได้ครับ ทุกการสนับสนุนมีความหมาย และเป็นอีกหนึ่งแรงผลักดันให้ผมได้พัฒนาโปรเจกต์นี้ต่อไป ☕✨
+
+[Buy me a coffee](https://indyshares.gumroad.com/coffee)
+
+---
+
 ```markdown name=README.md
 # Builly
 
