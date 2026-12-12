@@ -12,7 +12,6 @@ function env(): WorkerEnv {
     GOOGLE_OAUTH_CLIENT_ID: '',
     GOOGLE_OAUTH_CLIENT_SECRET: '',
     GOOGLE_OAUTH_REDIRECT_URI: '',
-    GOOGLE_WORKSPACE_SCOPES: '',
     TOKEN_ENCRYPTION_KEY: '',
     ALLOWED_FRONTEND_ORIGINS: `https://builly.indyshares.com,${previewOrigin}`,
     AUTH_STORE: createMemoryAuthStore(),

@@ -1,6 +1,6 @@
 # Data Model (Target)
 
-This is the intended normalized model. The initial additive central control-plane foundation is authored in `supabase/migrations/20261213000000_control_plane_foundation.sql`; it is not applied remotely and does not replace the current D1 source of truth yet.
+This is the intended normalized model. The initial additive central control-plane foundation in `supabase/migrations/20261213000000_control_plane_foundation.sql` has been applied to the configured Supabase project; it does not replace the current D1 source of truth yet.
 
 ## Control plane
 

@@ -9,8 +9,6 @@ function envWith(store = createMemoryAuthStore()): WorkerEnv {
     GOOGLE_OAUTH_CLIENT_ID: 'client.apps.googleusercontent.com',
     GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
     GOOGLE_OAUTH_REDIRECT_URI: 'https://builly.indyshares.com/api/auth/google/callback',
-    GOOGLE_WORKSPACE_SCOPES:
-      'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets',
     TOKEN_ENCRYPTION_KEY: 'test',
     ALLOWED_FRONTEND_ORIGINS: 'https://builly.indyshares.com',
     AUTH_STORE: store,

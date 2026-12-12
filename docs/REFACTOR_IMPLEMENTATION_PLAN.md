@@ -82,7 +82,7 @@ This plan follows the owner-approved Supabase-first direction. It is a staged re
 
 - Audit and implementation plan complete; Organization/Project pages and route gaps documented.
 - Supabase Auth email/password and Google paths, Worker token verification, backup-code UI/API and canonical route generation implemented locally.
-- Backup-code migrations are authored but not applied. Supabase Auth Admin behavior and Worker secrets require owner configuration and non-production integration testing.
-- An additive control-plane schema and initial RLS policies/tests are authored locally; not applied remotely and not yet connected to Worker APIs. RLS tests require a local/disposable Supabase run.
+- Backup-code and initial control-plane migrations have been applied to the configured Supabase project using `DATABASE_URL`. Supabase Auth Admin behavior and Worker secrets still require owner configuration and end-to-end validation.
+- Control-plane RLS policies are in place but are not connected to Worker APIs. pgTAP RLS tests have not yet been run against a local/disposable Supabase stack.
 - Full dual-provider data plane, control-plane API migration, Gumroad billing and bounded publishing jobs are not complete.
 - No production deployment, remote migration or production data change has been performed.

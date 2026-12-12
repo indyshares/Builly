@@ -59,7 +59,7 @@ import {
 } from './services/storageService';
 import { INITIAL_GOOGLE_WORKSPACE, DEMO_GOOGLE_WORKSPACE_TABS } from './data/initialSite';
 import {
-  GOOGLE_WORKSPACE_SCOPES,
+  LEGACY_GOOGLE_DATA_SCOPES,
   GoogleAuthCancelledError,
   cancelGoogleSignIn,
   clearInMemoryAccessToken,
@@ -2454,7 +2454,7 @@ export default function App({
           accountName: user.displayName || user.email || 'Google Account',
           avatarUrl: user.photoURL || '',
           googleSubject: user.uid,
-          grantedScopes: [...GOOGLE_WORKSPACE_SCOPES],
+          grantedScopes: [...LEGACY_GOOGLE_DATA_SCOPES],
           syncStatus: keepLinkedSheet ? 'syncing' : 'idle',
           syncError: null,
           lastSynced: keepLinkedSheet ? 'Syncing...' : 'Connected (no sheet linked)',

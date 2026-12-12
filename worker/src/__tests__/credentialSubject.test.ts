@@ -20,7 +20,6 @@ function captureEnv(): { env: WorkerEnv; sql: () => string; params: () => unknow
       GOOGLE_OAUTH_CLIENT_ID: 'client.apps.googleusercontent.com',
       GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
       GOOGLE_OAUTH_REDIRECT_URI: 'https://builly.indyshares.com/api/auth/google/callback',
-      GOOGLE_WORKSPACE_SCOPES: 'https://www.googleapis.com/auth/drive',
       TOKEN_ENCRYPTION_KEY: btoa('0123456789abcdef0123456789abcdef'),
     },
     sql: () => query,

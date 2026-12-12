@@ -8,7 +8,6 @@ export interface WorkerEnv {
   GOOGLE_OAUTH_CLIENT_ID: string;
   GOOGLE_OAUTH_CLIENT_SECRET: string;
   GOOGLE_OAUTH_REDIRECT_URI: string;
-  GOOGLE_WORKSPACE_SCOPES: string;
   TOKEN_ENCRYPTION_KEY: string;
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;

@@ -27,23 +27,20 @@ describe('centralized Google OAuth scopes', () => {
       GOOGLE_OAUTH_CLIENT_ID: 'client.apps.googleusercontent.com',
       GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
       GOOGLE_OAUTH_REDIRECT_URI: 'https://builly.indyshares.com/api/auth/google/callback',
-      GOOGLE_WORKSPACE_SCOPES: '' as any,
       TOKEN_ENCRYPTION_KEY: 'test',
     });
     expect(creds.scopes).toBe(GOOGLE_WORKSPACE_SCOPES_STRING);
     expect(validateGoogleOAuthConfig(creds).ok).toBe(true);
   });
 
-  it('preserves a configured scope set instead of replacing it', () => {
-    const configured = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets';
+  it('uses a fixed, centralized scope set regardless of environment bindings', () => {
     const creds = resolveGoogleOAuthCredentials({
       DB: {} as any,
       GOOGLE_OAUTH_CLIENT_ID: 'client.apps.googleusercontent.com',
       GOOGLE_OAUTH_CLIENT_SECRET: 'secret',
       GOOGLE_OAUTH_REDIRECT_URI: 'https://builly.indyshares.com/api/auth/google/callback',
-      GOOGLE_WORKSPACE_SCOPES: configured,
       TOKEN_ENCRYPTION_KEY: 'test',
     });
-    expect(creds.scopes).toBe(configured);
+    expect(creds.scopes).toBe(GOOGLE_WORKSPACE_SCOPES_STRING);
   });
 });

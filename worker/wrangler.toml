@@ -17,9 +17,6 @@ class_name = "WorkspaceLockDO"
 tag = "v1"
 new_sqlite_classes = ["WorkspaceLockDO"]
 
-[vars]
-GOOGLE_WORKSPACE_SCOPES = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly"
-
 # Configure in Cloudflare Dashboard or per environment:
 # ALLOWED_FRONTEND_ORIGINS = "https://builly.me,http://localhost:3000"
 # GOOGLE_OAUTH_REDIRECT_URI = "https://api.builly.me/api/google/oauth/callback"

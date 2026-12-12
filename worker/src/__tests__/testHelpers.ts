@@ -2460,7 +2460,6 @@ export function createTestEnv(db: WorkerEnv['DB'], overrides: Partial<WorkerEnv>
     GOOGLE_OAUTH_CLIENT_ID: 'test-client',
     GOOGLE_OAUTH_CLIENT_SECRET: 'test-secret',
     GOOGLE_OAUTH_REDIRECT_URI: 'https://worker.example/api/google/oauth/callback',
-    GOOGLE_WORKSPACE_SCOPES: 'https://www.googleapis.com/auth/drive.file',
     TOKEN_ENCRYPTION_KEY: btoa('0123456789abcdef0123456789abcdef'),
     ALLOWED_FRONTEND_ORIGINS: 'http://localhost:3000',
     ...overrides,

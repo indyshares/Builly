@@ -198,6 +198,7 @@ export async function handleAuthGoogleCallback(request: Request, env: WorkerEnv)
     id_token?: string;
     access_token?: string;
     refresh_token?: string;
+    scope?: string;
     error?: string;
   };
   try {
@@ -247,7 +248,7 @@ export async function handleAuthGoogleCallback(request: Request, env: WorkerEnv)
         googleEmail: identity.email,
         googleName: identity.displayName || identity.email || 'Connected Google Account',
         googleAvatar: identity.avatarUrl || '',
-        grantedScopes: (env.GOOGLE_WORKSPACE_SCOPES || '').split(/\s+/).filter(Boolean),
+         grantedScopes: (tokens.scope || creds.scopes).split(/\s+/).filter(Boolean),
         refreshToken: tokens.refresh_token,
       });
     } catch {

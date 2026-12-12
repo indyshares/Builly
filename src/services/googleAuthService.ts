@@ -1,6 +1,12 @@
 import { ENV_CONFIG } from '../config/env';
 
-export const GOOGLE_WORKSPACE_SCOPES = ENV_CONFIG.googleWorkspaceScopes;
+/** Fixed scopes for the legacy Google Drive/Sheets data connector; not used for Builly sign-in. */
+export const LEGACY_GOOGLE_DATA_SCOPES = [
+  'https://www.googleapis.com/auth/drive',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/drive.metadata.readonly',
+] as const;
 
 export interface GoogleAuthUser {
   uid: string;
@@ -290,7 +296,7 @@ export async function signInWithGoogleWorkspace(
     try {
       const client = oauth2.initTokenClient({
         client_id: clientId,
-        scope: GOOGLE_WORKSPACE_SCOPES.join(' '),
+        scope: LEGACY_GOOGLE_DATA_SCOPES.join(' '),
         callback: (resp: GisTokenResponse) => {
           if (resp.error) {
             finishReject(

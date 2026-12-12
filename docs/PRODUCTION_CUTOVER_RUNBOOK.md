@@ -59,7 +59,7 @@ VITE_CONSOLE_API_BASE_URL=same-origin
 
 `src/config/apiConfig.ts` treats `same-origin` as an explicit marker: `buildConsoleApiUrl()` returns relative `/api/*`, so the browser calls `https://builly.indyshares.com/api/*`. Do **not** blank it — blank config forces `isConfigured=false` and the SPA shows the setup gate.
 
-Keep `VITE_GOOGLE_WORKSPACE_SCOPES` aligned with Worker config:
+Google Workspace access is a legacy data connector, separate from Supabase sign-in. Its OAuth scopes are fixed in source; there is no `VITE_GOOGLE_WORKSPACE_SCOPES` or `GOOGLE_WORKSPACE_SCOPES` deployment variable.
 ```
 https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly
 ```
@@ -74,7 +74,6 @@ Dashboard → `builly-project` → **Settings** → **Variables and Secrets**:
 Vars:
 ```
 GOOGLE_OAUTH_REDIRECT_URI=https://builly.indyshares.com/api/auth/google/callback
-GOOGLE_WORKSPACE_SCOPES=https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly
 ALLOWED_FRONTEND_ORIGINS=https://builly.indyshares.com
 ```
 Secrets (names only shown in list): `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY`.

@@ -5,8 +5,7 @@ export type GoogleOAuthConfigCode =
   | 'MISSING_GOOGLE_CLIENT_ID'
   | 'INVALID_GOOGLE_CLIENT_ID'
   | 'MISSING_GOOGLE_CLIENT_SECRET'
-  | 'INVALID_GOOGLE_OAUTH_REDIRECT_URI'
-  | 'MISSING_GOOGLE_WORKSPACE_SCOPES';
+  | 'INVALID_GOOGLE_OAUTH_REDIRECT_URI';
 
 export interface GoogleOAuthConfigValidation {
   ok: boolean;
@@ -28,7 +27,6 @@ export interface SafeDiagnostics {
   redirectUriValid: boolean;
   redirectUri: string;
   clientSecretConfigured: boolean;
-  scopesConfigured: boolean;
   scopes: string;
 }
 
@@ -154,7 +152,7 @@ export function resolveGoogleOAuthCredentials(
   const cleanedClientSecret = cleanString(env.GOOGLE_OAUTH_CLIENT_SECRET);
 
   // Scopes resolution
-  const cleanedScopes = cleanString(env.GOOGLE_WORKSPACE_SCOPES) || GOOGLE_WORKSPACE_SCOPES_STRING;
+  const cleanedScopes = GOOGLE_WORKSPACE_SCOPES_STRING;
 
   const diagnostics: SafeDiagnostics = {
     clientIdConfigured: Boolean(cleanedClientId && cleanedClientId !== 'undefined'),
@@ -172,7 +170,6 @@ export function resolveGoogleOAuthCredentials(
     redirectUriValid: isValidRedirectUri(cleanedRedirectUri),
     redirectUri: cleanedRedirectUri,
     clientSecretConfigured: Boolean(cleanedClientSecret),
-    scopesConfigured: Boolean(cleanString(env.GOOGLE_WORKSPACE_SCOPES)),
     scopes: cleanedScopes,
   };
 
@@ -206,10 +203,6 @@ export function validateGoogleOAuthConfig(
   if (!creds.diagnostics.redirectUriValid) {
     codes.push('INVALID_GOOGLE_OAUTH_REDIRECT_URI');
   }
-  if (!creds.scopes) {
-    codes.push('MISSING_GOOGLE_WORKSPACE_SCOPES');
-  }
-
   const messages: Record<GoogleOAuthConfigCode, string> = {
     MISSING_GOOGLE_CLIENT_ID:
       'Google OAuth Client ID is not configured on Cloudflare Worker. Set the GOOGLE_OAUTH_CLIENT_ID secret on Worker builly-project.',
@@ -219,8 +212,6 @@ export function validateGoogleOAuthConfig(
       'Google OAuth Client Secret is not configured on Cloudflare Worker. Set the GOOGLE_OAUTH_CLIENT_SECRET secret on Worker builly-project.',
     INVALID_GOOGLE_OAUTH_REDIRECT_URI:
       'Google OAuth redirect URI is invalid. Set GOOGLE_OAUTH_REDIRECT_URI to an HTTPS URL ending in /api/auth/google/callback.',
-    MISSING_GOOGLE_WORKSPACE_SCOPES:
-      'Google Workspace scopes are not configured on Cloudflare Worker. Set GOOGLE_WORKSPACE_SCOPES on Worker builly-project.',
   };
 
   return {

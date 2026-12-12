@@ -223,7 +223,6 @@ VITE_SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
 VITE_SUPABASE_ANON_KEY="YOUR_SUPABASE_PUBLIC_ANON_KEY"
 
 VITE_GOOGLE_OAUTH_CLIENT_ID="YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com"
-VITE_GOOGLE_WORKSPACE_SCOPES="https://www.googleapis.com/au th/spreadsheets,https://www.googleapis.com/auth/drive.file,https://www.googleapis.com/auth/drive.metadata.readonly"
 
 VITE_WORKER_API_URL=""
 VITE_APP_URL="http://localhost:3000"
@@ -398,7 +397,6 @@ Then add Worker variables such as:
 SUPABASE_URL
 ALLOWED_FRONTEND_ORIGINS
 GOOGLE_OAUTH_REDIRECT_URI
-GOOGLE_WORKSPACE_SCOPES
 ```
 
 Example:

@@ -4,7 +4,7 @@ Sign in and automatic account signup use Supabase Auth. Google Workspace access 
 
 ## Frontend configuration
 
-Set these build-time variables (the publishable key is safe to expose in the browser):
+The production app bundles the project's public Supabase URL and publishable key as defaults, so a Cloudflare build does not silently ship with Auth disabled. For local/preview projects, these build-time variables can override those public defaults (publishable keys are safe to expose in the browser):
 
 - `VITE_SUPABASE_URL` — Supabase Project URL
 - `VITE_SUPABASE_PUBLISHABLE_KEY` — project publishable key (legacy anon key is also accepted)
@@ -26,7 +26,7 @@ Google OAuth through Supabase automatically creates a Supabase user on the first
 
 ## Cloudflare Worker
 
-The Worker verifies Supabase access tokens using Supabase Auth's `/auth/v1/user` endpoint. Configure these on Worker `builly-project`:
+The Worker verifies Supabase access tokens using Supabase Auth's `/auth/v1/user` endpoint. The production URL and publishable key are public `[vars]` in root `wrangler.toml`. For a different environment, configure these on Worker `builly-project`:
 
 - `SUPABASE_URL` — same Project URL
 - `SUPABASE_PUBLISHABLE_KEY` — same publishable key (or `SUPABASE_ANON_KEY` for older projects)
@@ -44,7 +44,7 @@ The Worker does **not** need a Supabase secret/service-role key for ordinary ses
 
 ### Recovery migration and secret setup
 
-1. Review and apply `supabase/migrations/20261212000000_account_backup_codes.sql` to the central project using its SQL Editor or your reviewed Supabase migration workflow.
+1. The Supabase migrations `20261212000000_account_backup_codes.sql` and `20261213000000_control_plane_foundation.sql` have been applied to the configured Supabase project using the local `DATABASE_URL`. To apply future SQL migrations, review the pending list first with `npx supabase db push --dry-run --remote="$DIRECT_URL"`; then run `npx supabase db push --remote="$DIRECT_URL"` and confirm the target before accepting.
 2. Apply D1 migration `worker/migrations/0008_backup_code_rate_limits.sql` to the `builly-project` database. A Worker deploy does not apply D1 migrations automatically.
 3. Set the two non-secret Worker variables in the Cloudflare dashboard: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 4. Add Worker secrets to `builly-project`:

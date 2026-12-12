@@ -12,7 +12,6 @@ function createMockEnv(overrides: Partial<WorkerEnv> = {}): WorkerEnv {
     GOOGLE_OAUTH_CLIENT_ID: '616978390438-6mdf7p75veerl1aqk2gimal5kpp7c9f8.apps.googleusercontent.com',
     GOOGLE_OAUTH_CLIENT_SECRET: 'test-secret',
     GOOGLE_OAUTH_REDIRECT_URI: 'https://builly.indyshares.com/api/google/oauth/callback',
-    GOOGLE_WORKSPACE_SCOPES: 'https://www.googleapis.com/auth/drive.file',
     TOKEN_ENCRYPTION_KEY: 'test-key',
     ...overrides,
   };
