@@ -38,11 +38,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onEnterLocalPreview,
 }) => {
   const { t } = useTranslation();
-  const { status, isConfigured, owner, error, isBusy, signInWithGoogle, signOut, clearError } =
+  const { status, isConfigured, owner, error, isBusy, signInWithGoogle, signInWithPassword, signUpWithPassword, signOut, clearError } =
     useAuth();
   const [callbackError, setCallbackError] = useState<string | null>(null);
   const [callbackBusy, setCallbackBusy] = useState<boolean>(mode === 'callback');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
 
   const safeReturnTo = sanitizeReturnTo(returnTo, '/console');
   const embeddedInIframe = isEmbeddedIframe();
@@ -100,6 +104,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       await signInWithGoogle(safeReturnTo);
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : t('auth.couldNotStartSignIn'));
+    }
+  };
+
+  const handlePasswordAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLocalError(null);
+    setAuthNotice('');
+    clearError();
+    try {
+      if (isSignUp) {
+        if (password.length < 12) {
+          setLocalError('Use a password with at least 12 characters.');
+          return;
+        }
+        const hasSession = await signUpWithPassword(email, password);
+        if (!hasSession) setAuthNotice('Account created. Check your email to confirm sign-up, then sign in. Password recovery uses backup codes, not email links.');
+      } else {
+        await signInWithPassword(email, password);
+      }
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Authentication failed.');
     }
   };
 
@@ -196,14 +221,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <div className="rounded-xl border border-[#211B2E]/12 bg-[#FAF9FC] p-4 space-y-2.5 text-xs text-[#211B2E]">
                 <div className="font-semibold">{t('auth.envVarsTitle')}</div>
                 <pre className="p-2.5 rounded-lg bg-[#211B2E] text-[#F7F6FA] font-mono text-[11px] overflow-x-auto">
-{`VITE_CONSOLE_API_BASE_URL="https://builly-project.mycloudsfireworks.workers.dev"`}
+{`VITE_SUPABASE_URL="https://<project-ref>.supabase.co"
+VITE_SUPABASE_PUBLISHABLE_KEY="<publishable-key>"`}
                 </pre>
                 <p className="text-[#4A435C] leading-relaxed">
-                  {t('auth.envVarsDescBefore')}{' '}
+                  Configure Supabase Auth and add this URL to the Supabase redirect allowlist:{' '}
                   <code className="font-mono text-[#6C2CEB]">
-                    https://builly.indyshares.com/api/auth/google/callback
-                  </code>{' '}
-                  {t('auth.envVarsDescAfter')}
+                    {typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : '/auth/callback'}
+                  </code>
                 </p>
               </div>
 
@@ -355,6 +380,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <p className="text-[11px] text-[#574F6B] leading-relaxed">
                   {t('auth.identityOnlyNote')}
                 </p>
+              </div>
+
+              <div className="border-t border-[#211B2E]/10 pt-5 space-y-4">
+                <p className="text-sm font-semibold">{isSignUp ? 'Create an account with email' : 'Or use email and password'}</p>
+                <form onSubmit={handlePasswordAuth} className="space-y-3">
+                  <label className="block text-xs font-medium">
+                    Email
+                    <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full min-h-10 rounded-lg border border-[#211B2E]/20 px-3 text-sm" />
+                  </label>
+                  <label className="block text-xs font-medium">
+                    Password {isSignUp && <span className="text-[#574F6B]">(12+ characters)</span>}
+                    <input type="password" autoComplete={isSignUp ? 'new-password' : 'current-password'} minLength={isSignUp ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 w-full min-h-10 rounded-lg border border-[#211B2E]/20 px-3 text-sm" />
+                  </label>
+                  <button disabled={isBusy} className="w-full min-h-11 rounded-lg border border-[#211B2E]/20 bg-white hover:bg-[#FAF9FC] text-sm font-semibold disabled:opacity-50">
+                    {isSignUp ? 'Create account' : 'Sign in'}
+                  </button>
+                </form>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <button type="button" onClick={() => { setIsSignUp((value) => !value); setAuthNotice(''); setLocalError(null); }} className="text-[#6C2CEB] hover:underline">
+                    {isSignUp ? 'Already have an account? Sign in' : 'New to Builly? Create an account'}
+                  </button>
+                  {!isSignUp && <button type="button" onClick={() => onNavigate('/account/recover')} className="text-[#6C2CEB] hover:underline">Forgot password? Use a backup code</button>}
+                </div>
+                {authNotice && <p role="status" className="text-xs text-green-800">{authNotice}</p>}
               </div>
             </div>
           )}

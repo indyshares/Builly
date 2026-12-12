@@ -24,13 +24,17 @@ export const ENV_CONFIG = {
     cleanPublicEnv(env.VITE_APP_URL) ||
     (typeof window !== 'undefined' ? window.location.origin : ''),
   googleOAuthClientId: cleanPublicEnv(env.VITE_GOOGLE_OAUTH_CLIENT_ID),
+  supabaseUrl: cleanPublicEnv(env.VITE_SUPABASE_URL),
+  supabasePublishableKey: cleanPublicEnv(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY),
   googleWorkspaceScopes: parseScopes(env.VITE_GOOGLE_WORKSPACE_SCOPES),
   driveFolderName: cleanPublicEnv(env.VITE_INDYSHARES_DRIVE_FOLDER_NAME) || 'Builly',
   schemaVersion: cleanPublicEnv(env.VITE_INDYSHARES_SCHEMA_VERSION) || '2.0',
-  // Builly session APIs live on the same Worker origin as the Console API.
+  // Console API origin.
   consoleApiBaseUrl: CONSOLE_API_CONFIG.origin,
   workerApiUrl: CONSOLE_API_CONFIG.origin,
   isWorkerConfigured: CONSOLE_API_CONFIG.isConfigured,
-  isAuthConfigured: CONSOLE_API_CONFIG.isConfigured,
+  isAuthConfigured:
+    Boolean(cleanPublicEnv(env.VITE_SUPABASE_URL)) &&
+    Boolean(cleanPublicEnv(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY)),
   workerConfigError: CONSOLE_API_CONFIG.error?.message || null,
 } as const;

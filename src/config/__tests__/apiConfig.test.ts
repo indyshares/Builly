@@ -86,7 +86,7 @@ describe('Centralized Console API origin resolution', () => {
     const config = evaluateConsoleApiConfig(SAME_ORIGIN_CONFIG);
     expect(config.isConfigured).toBe(true);
     expect(config.origin).toBeTruthy();
-    expect(buildConsoleApiUrl('/api/auth/session')).toBe('/api/auth/session');
+    expect(buildConsoleApiUrl('/api/auth/session', SAME_ORIGIN_CONFIG)).toBe('/api/auth/session');
   });
 
   it('builds the Google OAuth start URL against the deployed Worker origin', () => {

@@ -1,16 +1,12 @@
-import {
-  BuillyAccount,
-  fetchBuillySession,
-  signOutBuilly,
-  startGoogleLogin,
-} from './buillySessionClient';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from './supabaseClient';
 
 export interface BuillyOwnerIdentity {
   ownerId: string;
   email: string;
   displayName: string;
   avatarUrl: string;
-  provider: 'google';
+  provider: string;
 }
 
 const RETURN_TO_KEY = 'builly_auth_return_to_v1';
@@ -23,13 +19,14 @@ export function isEmbeddedIframe(): boolean {
   return window.self !== window.top;
 }
 
-export function deriveOwnerFromAccount(account: BuillyAccount): BuillyOwnerIdentity {
+export function deriveOwnerFromSupabaseUser(user: User): BuillyOwnerIdentity {
+  const metadata = user.user_metadata || {};
   return {
-    ownerId: account.id,
-    email: account.email,
-    displayName: account.displayName,
-    avatarUrl: account.avatarUrl,
-    provider: 'google',
+    ownerId: user.id,
+    email: user.email || '',
+    displayName: String(metadata.full_name || metadata.name || user.email || 'Builly User'),
+    avatarUrl: String(metadata.avatar_url || metadata.picture || ''),
+    provider: user.app_metadata?.provider || 'email',
   };
 }
 
@@ -109,15 +106,22 @@ export function formatAuthCallbackError(raw: string): string {
   return raw;
 }
 
-/** Starts the direct Worker → Google Authorization Code flow. */
+/** Starts Google sign-in through Supabase Auth. New Google users are signed up automatically. */
 export async function signInWithGoogleIdentity(returnTo = '/console'): Promise<void> {
+  if (!supabase) throw new Error('Supabase Auth is not configured.');
   savePendingReturnTo(returnTo);
-  startGoogleLogin(returnTo);
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/auth/callback`,
+      queryParams: { prompt: 'select_account' },
+    },
+  });
+  if (error) throw error;
 }
 
 /**
- * Reads callback status set by the Worker and loads the Builly session.
- * The Worker handles the code exchange, ID token verification and cookie issuance.
+ * Supabase JS exchanges the PKCE callback code and persists the Supabase session.
  */
 export async function completeAuthCallback(): Promise<{
   session: { user: { id: string; email?: string } } | null;
@@ -126,25 +130,46 @@ export async function completeAuthCallback(): Promise<{
   const params = new URLSearchParams(
     typeof window !== 'undefined' ? window.location.search : ''
   );
-  const oauthError = params.get('auth_error') || params.get('error_description') || params.get('error');
+  const oauthError = params.get('error_description') || params.get('error');
   if (oauthError) {
     scrubAuthCallbackUrlParams();
     return { session: null, error: formatAuthCallbackError(oauthError) };
   }
 
   try {
-    const state = await fetchBuillySession();
+    if (!supabase) throw new Error('Supabase Auth is not configured.');
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
     scrubAuthCallbackUrlParams();
-    if (!state.authenticated || !state.ownerId) {
+    if (!data.session?.user) {
       return { session: null, error: 'session_expired' };
     }
-    return { session: { user: { id: state.ownerId, email: state.account?.email } } };
+    return { session: { user: { id: data.session.user.id, email: data.session.user.email } } };
   } catch {
     return { session: null, error: 'Unable to load Builly session.' };
   }
 }
 
-/** Ends only the Builly session; the Google Workspace grant is managed separately. */
+/** Ends the Supabase session; Google Workspace connection is managed separately. */
 export async function signOutBuillyIdentity(): Promise<void> {
-  await signOutBuilly();
+  if (!supabase) return;
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+export async function signInWithPasswordIdentity(email: string, password: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase Auth is not configured.');
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
+}
+
+export async function signUpWithPasswordIdentity(email: string, password: string): Promise<boolean> {
+  if (!supabase) throw new Error('Supabase Auth is not configured.');
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+  });
+  if (error) throw error;
+  return Boolean(data.session);
 }

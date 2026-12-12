@@ -10,6 +10,13 @@ export interface WorkerEnv {
   GOOGLE_OAUTH_REDIRECT_URI: string;
   GOOGLE_WORKSPACE_SCOPES: string;
   TOKEN_ENCRYPTION_KEY: string;
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  SUPABASE_ANON_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
+  /** Legacy JWT service_role key, required by the Supabase Auth Admin API until secret-key admin mutations are verified. */
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  BACKUP_CODE_PEPPER?: string;
   ALLOWED_FRONTEND_ORIGINS?: string;
   /** Test seam only; production always uses the D1 adapter. */
   AUTH_STORE?: AuthStore;

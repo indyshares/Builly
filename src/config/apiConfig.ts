@@ -184,6 +184,7 @@ export function buildConsoleApiUrl(
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
 
   if (overrideOrigin !== undefined) {
+    if (isSameOriginConfigured(overrideOrigin.trim())) return normalizedPath;
     const resolved = resolveConsoleApiOrigin(overrideOrigin);
     return new URL(normalizedPath, resolved).toString();
   }

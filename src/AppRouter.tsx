@@ -10,6 +10,8 @@ import { PublicSiteRuntimePage } from './pages/PublicSiteRuntimePage';
 import { WorkspaceConnectPage } from './pages/WorkspaceConnectPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
+import { AccountSecurityPage } from './pages/AccountSecurityPage';
+import { BackupCodeRecoveryPage } from './pages/BackupCodeRecoveryPage';
 import { BuillyLogo } from './components/common/BuillyLogo';
 import { loadActiveProjectContext } from './services/storageService';
 import {
@@ -22,7 +24,7 @@ import {
 const RouterContent: React.FC = () => {
   const { t } = useTranslation();
   const { route, navigate } = useAppRouter();
-  const { status, isConfigured, owner, accessToken, signOut } = useAuth();
+  const { status, isConfigured, owner, accessToken, signOut, backupCodesRemaining } = useAuth();
   const [allowUnconfiguredLocalPreview, setAllowUnconfiguredLocalPreview] = useState(false);
 
   if (route.kind === 'public-site' && route.siteSlug) {
@@ -69,6 +71,35 @@ const RouterContent: React.FC = () => {
 
   if (route.kind === 'auth-callback') {
     return <LoginPage mode="callback" onNavigate={navigate} />;
+  }
+
+  if (route.kind === 'account-recovery') {
+    return <BackupCodeRecoveryPage onNavigate={navigate} />;
+  }
+
+  if (status === 'authenticated' && backupCodesRemaining === 0 && route.kind !== 'account') {
+    return (
+      <div role="dialog" aria-modal="true" aria-labelledby="backup-code-setup-title" className="fixed inset-0 z-[100] bg-[#211B2E]/55 flex items-center justify-center p-4">
+        <section className="max-w-md w-full rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+          <div className="text-xs uppercase tracking-wide text-[#6C2CEB] font-bold">Account recovery</div>
+          <h2 id="backup-code-setup-title" className="text-xl font-semibold text-[#211B2E]">Create your backup codes</h2>
+          <p className="text-sm text-[#574F6B]">You have no unused backup codes. Create and download a new set of 10 codes to recover your password if you lose access.</p>
+          <button type="button" onClick={() => navigate('/account/security')} className="w-full min-h-11 rounded-lg bg-[#6C2CEB] text-white font-semibold">
+            Create and download codes
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  if (route.kind === 'account') {
+    if (status === 'loading') {
+      return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#6C2CEB]" /></div>;
+    }
+    if (status !== 'authenticated') {
+      return <LoginPage mode="login" returnTo={route.fullPath} onNavigate={navigate} />;
+    }
+    return <AccountSecurityPage onNavigate={navigate} />;
   }
 
   if (route.kind === 'console') {
@@ -179,7 +210,7 @@ const RouterContent: React.FC = () => {
     );
   }
 
-  const builderQuery = parseBuilderProjectParams(route.search);
+  const builderQuery = parseBuilderProjectParams(route.search, route.pathname);
   const storedProjectCtx = loadActiveProjectContext();
   const effectiveOrgId = builderQuery.orgId || storedProjectCtx?.orgId;
   const effectiveProjectId = builderQuery.projectId || storedProjectCtx?.projectId;

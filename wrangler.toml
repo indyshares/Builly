@@ -41,7 +41,7 @@ GOOGLE_WORKSPACE_SCOPES = "https://www.googleapis.com/auth/drive https://www.goo
 
 # Configure per environment in Cloudflare Dashboard -> Settings -> Variables and Secrets
 # (or update below before running `npm run cf:deploy`):
-ALLOWED_FRONTEND_ORIGINS = "https://builly.indyshares.com"
+ALLOWED_FRONTEND_ORIGINS = "https://builly.indyshares.com,https://ais-dev-23qkbpzwvt2s7cbjwggmnu-387986117290.asia-southeast1.run.app"
 GOOGLE_OAUTH_REDIRECT_URI = "https://builly.indyshares.com/api/auth/google/callback"
 
 # Required Worker Secrets (set via `npx wrangler secret put <KEY>` or Cloudflare Dashboard — NEVER commit).

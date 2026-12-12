@@ -274,15 +274,13 @@ export async function handleAuthSession(request: Request, env: WorkerEnv): Promi
   return Response.json({
     authenticated: true,
     ownerId: session.ownerId,
-    account: account
-      ? {
-          id: account.id,
-          email: account.email,
-          displayName: account.displayName,
-          avatarUrl: account.avatarUrl,
-          status: account.status,
-        }
-      : null,
+    account: {
+           id: session.ownerId,
+           email: session.email,
+           displayName: account?.displayName || '',
+           avatarUrl: account?.avatarUrl || '',
+           status: account?.status || 'active',
+         },
   });
 }
 

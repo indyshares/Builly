@@ -5,6 +5,8 @@ export type AppRouteKind =
   | 'landing'
   | 'login'
   | 'auth-callback'
+  | 'account'
+  | 'account-recovery'
   | 'console'
   | 'workspace'
   | 'builder'
@@ -22,11 +24,12 @@ export interface AppRouteState {
   sitePagePath?: string;
 }
 
-const CONSOLE_PREFIXES = ['/console', '/orgs', '/projects'];
+const CONSOLE_PREFIXES = ['/console', '/org', '/orgs', '/projects'];
 const BUILDER_PREFIXES = ['/builder', '/editor', '/app'];
 const RESERVED_FIRST_SEGMENTS = RESERVED_SYSTEM_SLUGS;
 
 export type ConsoleModuleSlug =
+  | 'builder'
   | 'cms'
   | 'inbox'
   | 'assets'
@@ -42,6 +45,7 @@ export interface ConsoleRouteTarget {
 }
 
 const CONSOLE_MODULE_SLUGS: ReadonlySet<string> = new Set([
+  'builder',
   'cms',
   'inbox',
   'assets',
@@ -53,6 +57,23 @@ const CONSOLE_MODULE_SLUGS: ReadonlySet<string> = new Set([
 export function parseConsoleRoute(pathname: string): ConsoleRouteTarget {
   const normalized = (pathname || '/').replace(/\/+$/, '') || '/';
   const segments = normalized.split('/').filter(Boolean);
+
+  // Canonical /org/:orgId/pj/:projectId(/:moduleSlug)
+  if (segments[0] === 'org' && segments[1] && segments[2] === 'pj' && segments[3]) {
+    const rawMod = segments[4]?.toLowerCase();
+    return {
+      view: 'project',
+      orgId: decodeURIComponent(segments[1]),
+      projectId: decodeURIComponent(segments[3]),
+      ...(rawMod && CONSOLE_MODULE_SLUGS.has(rawMod)
+        ? { moduleSlug: rawMod as ConsoleModuleSlug }
+        : {}),
+    };
+  }
+
+  if (segments[0] === 'org' && segments[1]) {
+    return { view: 'org', orgId: decodeURIComponent(segments[1]) };
+  }
 
   // /console/orgs/:orgId/projects/:projectId(/:moduleSlug)
   if (
@@ -136,13 +157,13 @@ export function buildConsoleUrl(params?: {
   moduleSlug?: ConsoleModuleSlug;
 }): string {
   if (params?.orgId && params?.projectId) {
-    const base = `/console/orgs/${encodeURIComponent(params.orgId)}/projects/${encodeURIComponent(
+    const base = `/org/${encodeURIComponent(params.orgId)}/pj/${encodeURIComponent(
       params.projectId
     )}`;
     return params.moduleSlug ? `${base}/${params.moduleSlug}` : base;
   }
   if (params?.orgId) {
-    return `/console/orgs/${encodeURIComponent(params.orgId)}`;
+    return `/org/${encodeURIComponent(params.orgId)}`;
   }
   if (params?.projectId) {
     const base = `/projects/${encodeURIComponent(params.projectId)}`;
@@ -152,6 +173,9 @@ export function buildConsoleUrl(params?: {
 }
 
 export function buildBuilderUrl(params?: { orgId?: string; projectId?: string }): string {
+  if (params?.orgId && params?.projectId) {
+    return `/org/${encodeURIComponent(params.orgId)}/pj/${encodeURIComponent(params.projectId)}/builder`;
+  }
   const qs = new URLSearchParams();
   if (params?.orgId) qs.set('orgId', params.orgId);
   if (params?.projectId) qs.set('projectId', params.projectId);
@@ -159,10 +183,17 @@ export function buildBuilderUrl(params?: { orgId?: string; projectId?: string })
   return query ? `/builder?${query}` : '/builder';
 }
 
-export function parseBuilderProjectParams(search: string): {
+export function parseBuilderProjectParams(search: string, pathname = ''): {
   orgId?: string;
   projectId?: string;
 } {
+  const pathMatch = pathname.match(/^\/org\/([^/]+)\/pj\/([^/]+)\/builder\/?$/i);
+  if (pathMatch) {
+    return {
+      orgId: decodeURIComponent(pathMatch[1]),
+      projectId: decodeURIComponent(pathMatch[2]),
+    };
+  }
   const params = new URLSearchParams(search || '');
   const orgId = params.get('orgId')?.trim() || undefined;
   const projectId = params.get('projectId')?.trim() || undefined;
@@ -222,8 +253,11 @@ export function resolveAppRouteKind(pathname: string): AppRouteKind {
   if (normalized === '/') return 'landing';
   if (normalized === '/login') return 'login';
   if (normalized === '/auth/callback') return 'auth-callback';
+  if (normalized === '/account/recover') return 'account-recovery';
+  if (normalized === '/account' || normalized.startsWith('/account/')) return 'account';
   if (normalized === '/privacy') return 'privacy';
   if (normalized === '/terms') return 'terms';
+  if (/^\/org\/[^/]+\/pj\/[^/]+\/builder\/?$/i.test(normalized)) return 'builder';
   if (
     CONSOLE_PREFIXES.some(
       (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)

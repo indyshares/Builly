@@ -17,6 +17,9 @@ describe('Builly routing, reserved system routes & returnTo safety', () => {
     expect(resolveAppRouteKind('/login')).toBe('login');
     expect(resolveAppRouteKind('/auth/callback')).toBe('auth-callback');
     expect(resolveAppRouteKind('/console')).toBe('console');
+    expect(resolveAppRouteKind('/org/org_1')).toBe('console');
+    expect(resolveAppRouteKind('/org/org_1/pj/prj_1')).toBe('console');
+    expect(resolveAppRouteKind('/org/org_1/pj/prj_1/builder')).toBe('builder');
     expect(resolveAppRouteKind('/console/org_1')).toBe('console');
     expect(resolveAppRouteKind('/console/orgs/org_1/projects/prj_1')).toBe('console');
     expect(resolveAppRouteKind('/orgs')).toBe('console');
@@ -48,6 +51,12 @@ describe('Builly routing, reserved system routes & returnTo safety', () => {
       projectId: 'prj_456',
       moduleSlug: 'cms',
     });
+    expect(parseConsoleRoute('/org/org_123/pj/prj_456/publishing')).toEqual({
+      view: 'project',
+      orgId: 'org_123',
+      projectId: 'prj_456',
+      moduleSlug: 'publishing',
+    });
     expect(parseConsoleRoute('/projects/prj_999/inbox')).toEqual({
       view: 'project',
       projectId: 'prj_999',
@@ -55,13 +64,17 @@ describe('Builly routing, reserved system routes & returnTo safety', () => {
     });
 
     expect(buildConsoleUrl()).toBe('/console');
-    expect(buildConsoleUrl({ orgId: 'org_1' })).toBe('/console/orgs/org_1');
+    expect(buildConsoleUrl({ orgId: 'org_1' })).toBe('/org/org_1');
     expect(buildConsoleUrl({ orgId: 'org_1', projectId: 'prj_2' })).toBe(
-      '/console/orgs/org_1/projects/prj_2'
+      '/org/org_1/pj/prj_2'
     );
     expect(buildBuilderUrl({ orgId: 'org_1', projectId: 'prj_2' })).toBe(
-      '/builder?orgId=org_1&projectId=prj_2'
+      '/org/org_1/pj/prj_2/builder'
     );
+    expect(parseBuilderProjectParams('', '/org/org_1/pj/prj_2/builder')).toEqual({
+      orgId: 'org_1',
+      projectId: 'prj_2',
+    });
     expect(parseBuilderProjectParams('?orgId=org_1&projectId=prj_2')).toEqual({
       orgId: 'org_1',
       projectId: 'prj_2',

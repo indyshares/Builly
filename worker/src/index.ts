@@ -23,14 +23,15 @@ import {
 } from './routes/publicRuntime';
 import { handleConsoleApiRequest } from './routes/consoleApi';
 import {
-  handleAuthGoogleCallback,
-  handleAuthGoogleReconnect,
-  handleAuthGoogleStart,
-  handleAuthLogout,
   handleAuthSession,
 } from './routes/auth';
 import { BuillyTransactionError } from './services/transactionErrors';
 import { WorkerEnv } from './types';
+import {
+  handleBackupCodeCount,
+  handleBackupCodePasswordReset,
+  handleRotateBackupCodes,
+} from './routes/backupCodes';
 
 export { WorkspaceLockDO } from './do/WorkspaceLockDO';
 
@@ -82,16 +83,14 @@ export default {
     try {
       if (pathname === '/api/health' && request.method === 'GET') {
         response = Response.json({ ok: true, service: 'builly-workspace-worker', runtimeVersion: '1.0.0' });
-      } else if (pathname === '/api/auth/google/start' && request.method === 'GET') {
-        return withCors(request, env, await handleAuthGoogleStart(request, env));
-      } else if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
-        return withCors(request, env, await handleAuthGoogleCallback(request, env));
       } else if (pathname === '/api/auth/session' && request.method === 'GET') {
         response = await handleAuthSession(request, env);
-      } else if (pathname === '/api/auth/logout' && request.method === 'POST') {
-        response = await handleAuthLogout(request, env);
-      } else if (pathname === '/api/auth/google/reconnect' && request.method === 'POST') {
-        response = await handleAuthGoogleReconnect(request, env);
+      } else if (pathname === '/api/auth/backup-codes' && request.method === 'GET') {
+        response = await handleBackupCodeCount(request, env);
+      } else if (pathname === '/api/auth/backup-codes' && request.method === 'POST') {
+        response = await handleRotateBackupCodes(request, env);
+      } else if (pathname === '/api/auth/backup-codes/reset' && request.method === 'POST') {
+        response = await handleBackupCodePasswordReset(request, env);
       } else if (pathname.startsWith('/api/console/')) {
         response = await handleConsoleApiRequest(request, env, pathname);
       } else if (pathname === '/api/workspace/status' && request.method === 'GET') {

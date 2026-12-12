@@ -1,37 +1,62 @@
-# Builly authentication setup (current)
+# Supabase Auth setup
 
-Worker: `builly-project` (root `wrangler.toml`). No Supabase configuration is required.
+Sign in and automatic account signup use Supabase Auth. Google Workspace access is a separate OAuth connection and is not used as the Builly login session.
 
-## Worker configuration
+## Frontend configuration
 
-Variables:
-- `GOOGLE_OAUTH_REDIRECT_URI` = `https://builly.indyshares.com/api/auth/google/callback`
-- `GOOGLE_WORKSPACE_SCOPES` = `https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly` (Restricted Scope — see `docs/GOOGLE_DRIVE_SCOPE_ASSESSMENT.md`)
-- `ALLOWED_FRONTEND_ORIGINS` = allowed SPA origins
+Set these build-time variables (the publishable key is safe to expose in the browser):
 
-Secrets (Worker Secrets only, never `VITE_*`):
-- `GOOGLE_OAUTH_CLIENT_ID`
-- `GOOGLE_OAUTH_CLIENT_SECRET`
-- `TOKEN_ENCRYPTION_KEY` (base64, 32 decoded bytes; preserve the existing value)
+- `VITE_SUPABASE_URL` — Supabase Project URL
+- `VITE_SUPABASE_PUBLISHABLE_KEY` — project publishable key (legacy anon key is also accepted)
+- `VITE_CONSOLE_API_BASE_URL=same-origin` for production, or the Worker API origin for a separate preview
 
-## Frontend build variables
+For local development, put them in `.env.local` and restart Vite.
 
-- `VITE_CONSOLE_API_BASE_URL` = `same-origin` in production (relative `/api/*`); see `docs/PRODUCTION_CUTOVER_RUNBOOK.md`
-- Builder's existing public GIS variables remain public only; never place a client secret in them.
+## Supabase dashboard
 
-## Google Cloud Console
+1. In **Authentication → Providers → Google**, enable Google and enter the OAuth client ID and client secret.
+2. Add the Supabase callback shown in that provider's setup instructions to Google Cloud Console's **Authorized redirect URIs**. It normally has this form:
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+3. In **Authentication → URL Configuration**, set the production Site URL and add redirect URLs for:
+   - `https://builly.indyshares.com/auth/callback`
+   - the exact local and preview callback URLs you use, such as `http://localhost:3000/auth/callback`
+4. If Google's consent screen is in **Testing**, add each account that needs to sign in under **Test users**, or publish/verify the Google OAuth app as appropriate. Supabase does not bypass Google's consent-screen restrictions.
 
-Authorize redirect URI: `https://builly.indyshares.com/api/auth/google/callback`.
-The consent screen must show Google as the destination; no `*.supabase.co` callback remains.
+Google OAuth through Supabase automatically creates a Supabase user on the first successful sign-in (unless signups are disabled).
 
-## D1 migrations
+## Cloudflare Worker
 
-Apply `worker/migrations/0005_builly_identity.sql` additively. It creates `accounts`, `external_identities`, `auth_sessions`, `oauth_transactions`, `auth_audit_logs`. No existing table or row is dropped or rewritten.
+The Worker verifies Supabase access tokens using Supabase Auth's `/auth/v1/user` endpoint. Configure these on Worker `builly-project`:
 
-## Existing users
+- `SUPABASE_URL` — same Project URL
+- `SUPABASE_PUBLISHABLE_KEY` — same publishable key (or `SUPABASE_ANON_KEY` for older projects)
+- `ALLOWED_FRONTEND_ORIGINS` — exact frontend origins, comma-separated
 
-1. Build `mappings.json` and an owner-attested live-D1 `preflight.json`.
-2. Run `npx tsx scripts/migrate-supabase-identities.ts mappings.json --preflight preflight.json --emit identity-migration.sql`.
-3. Review emitted SQL and apply manually only after owner approval. Full procedure: `docs/PRODUCTION_CUTOVER_RUNBOOK.md`.
+For the account recovery-code feature, also configure these **Worker secrets**:
 
-Email is never used as an automatic merge key.
+- `SUPABASE_SECRET_KEY` — required only for privileged Auth Admin updates and protected recovery-code RPCs. It bypasses RLS; never expose it in a browser or logs.
+- `SUPABASE_SERVICE_ROLE_KEY` — legacy service-role JWT for Supabase Auth Admin password mutation. The newer `sb_secret_` key is sent only as `apikey`; it is not a JWT and must not be sent as `Authorization: Bearer`. Keep the legacy key server-only and replace this path once Supabase documents/supports the Auth Admin mutation with new secret keys.
+- `BACKUP_CODE_PEPPER` — generate a unique high-entropy secret used to HMAC backup codes and rate-limit subjects. Keep it stable; rotating it invalidates all issued backup codes.
+
+Apply `supabase/migrations/20261212000000_account_backup_codes.sql` to the central Supabase project and `worker/migrations/0008_backup_code_rate_limits.sql` to D1 before enabling recovery. The Supabase migration exposes no backup-code rows to `anon` or `authenticated`; only service-role RPCs can read or mutate them.
+
+The Worker does **not** need a Supabase secret/service-role key for ordinary session verification. It is used only for privileged recovery operations. Never expose one in `VITE_*`.
+
+### Recovery migration and secret setup
+
+1. Review and apply `supabase/migrations/20261212000000_account_backup_codes.sql` to the central project using its SQL Editor or your reviewed Supabase migration workflow.
+2. Apply D1 migration `worker/migrations/0008_backup_code_rate_limits.sql` to the `builly-project` database. A Worker deploy does not apply D1 migrations automatically.
+3. Set the two non-secret Worker variables in the Cloudflare dashboard: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+4. Add Worker secrets to `builly-project`:
+
+   ```sh
+   npx wrangler secret put SUPABASE_SECRET_KEY --name builly-project
+   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name builly-project
+   npx wrangler secret put BACKUP_CODE_PEPPER --name builly-project
+   ```
+
+   `SUPABASE_SERVICE_ROLE_KEY` is the legacy service-role JWT used only as the Auth Admin bearer credential. The Worker sends a new `sb_secret_...` key only in `apikey`, never as a bearer JWT. Keep both keys server-side. Generate `BACKUP_CODE_PEPPER` locally with a cryptographic random generator (for example, PowerShell's `RandomNumberGenerator` and Base64 encoding), and preserve it: changing it invalidates every issued recovery code.
+
+5. Test signup, sign-in, issue/download, use-one-code reset, replay rejection, all-codes-used popup and a second reset using a non-production Supabase project before enabling this for real users.
+
+Existing Google identity ownership is retained when Supabase returns a linked Google identity that matches a Builly D1 identity. No users are linked by email alone. A user signing in with a different provider/account will have a different owner ID.

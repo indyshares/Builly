@@ -1,4 +1,5 @@
 import { buildConsoleApiUrl } from '../../config/apiConfig';
+import { supabase } from '../identity/supabaseClient';
 import { ENV_CONFIG } from '../../config/env';
 
 export interface SafeWorkspaceAccount {
@@ -78,9 +79,10 @@ async function parseJsonSafe<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-function workerFetch(url: string | URL | Request, init?: RequestInit): Promise<Response> {
+async function workerFetch(url: string | URL | Request, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
-  headers.delete('Authorization');
+  const { data } = await supabase?.auth.getSession() ?? { data: { session: null } };
+  if (data.session?.access_token) headers.set('Authorization', `Bearer ${data.session.access_token}`);
   return fetch(url, { ...init, headers, credentials: 'include' });
 }
 

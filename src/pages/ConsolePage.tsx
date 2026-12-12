@@ -14,6 +14,7 @@ import {
   Globe,
   History,
   Inbox,
+  KeyRound,
   Layers,
   Loader2,
   LogOut,
@@ -805,6 +806,15 @@ export const ConsolePage: React.FC<ConsolePageProps> = ({
 
         <div className="flex items-center gap-2.5">
           <LanguageSwitcher size="sm" />
+          <button
+            type="button"
+            onClick={() => onNavigate('/account/security')}
+            title="Account security"
+            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#211B2E]/15 text-[#4A435C] hover:text-[#211B2E] hover:bg-[#F7F6FA] inline-flex items-center gap-2 text-xs"
+          >
+            <KeyRound className="w-4 h-4" />
+            <span className="hidden sm:inline">Account security</span>
+          </button>
           <button
             type="button"
             onClick={() => onNavigate('/workspace')}
