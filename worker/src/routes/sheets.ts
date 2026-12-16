@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import {
   driveFetchWithRetry,
@@ -153,7 +154,7 @@ export async function handleSheetsReadMeta(
 
   try {
     const { resourceOwnerId } = await verifySpreadsheetOwnershipForUser(
-      env.DB,
+      database(env),
       session.ownerId,
       spreadsheetId,
       projectId
@@ -203,7 +204,7 @@ export async function handleSheetsReadValues(
 
   try {
     const { resourceOwnerId } = await verifySpreadsheetOwnershipForUser(
-      env.DB,
+      database(env),
       session.ownerId,
       spreadsheetId,
       body.projectId
@@ -254,14 +255,14 @@ export async function handleSheetsWriteValues(
 
   try {
     if (body.projectId) {
-      await requireProjectAccess(env.DB, body.projectId, session.ownerId, [
+      await requireProjectAccess(database(env), body.projectId, session.ownerId, [
         'owner',
         'admin',
         'editor',
       ]);
     }
     const { resourceOwnerId } = await verifySpreadsheetOwnershipForUser(
-      env.DB,
+      database(env),
       session.ownerId,
       spreadsheetId,
       body.projectId
@@ -323,14 +324,14 @@ export async function handleSheetsAppendValues(
 
   try {
     if (body.projectId) {
-      await requireProjectAccess(env.DB, body.projectId, session.ownerId, [
+      await requireProjectAccess(database(env), body.projectId, session.ownerId, [
         'owner',
         'admin',
         'editor',
       ]);
     }
     const { resourceOwnerId } = await verifySpreadsheetOwnershipForUser(
-      env.DB,
+      database(env),
       session.ownerId,
       spreadsheetId,
       body.projectId
@@ -397,7 +398,7 @@ export async function handleSheetsEnsureSpreadsheet(
     let resourceOwnerId = session.ownerId;
 
     if (body.projectId) {
-      const access = await requireProjectAccess(env.DB, body.projectId, session.ownerId, [
+      const access = await requireProjectAccess(database(env), body.projectId, session.ownerId, [
         'owner',
         'admin',
         'editor',
@@ -414,7 +415,7 @@ export async function handleSheetsEnsureSpreadsheet(
       const legacyKind = `${domainKind}_spreadsheet`;
 
       if (body.projectId) {
-        const existingRes = await env.DB.prepare(
+        const existingRes = await database(env).prepare(
           `SELECT spreadsheet_id, parent_folder_id, title FROM workspace_resources
            WHERE project_id = ? AND resource_kind IN (?, ?) AND resource_key = ? AND status = 'active'
            LIMIT 1`
@@ -540,7 +541,7 @@ export async function handleSheetsEnsureSpreadsheet(
       }
 
       if (body.projectId && orgId && created.spreadsheetId) {
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: resourceOwnerId,
           orgId,
           projectId: body.projectId,

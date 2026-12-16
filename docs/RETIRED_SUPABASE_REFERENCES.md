@@ -9,4 +9,4 @@ These files mention Supabase as historical documentation or audit records. They 
 
 Current architecture: see `docs/superpowers/specs/2026-11-27-builly-direct-google-oauth-design.md`.
 
-Active source, config, tests, and built bundles contain zero Supabase runtime dependencies.
+Supabase Auth and the data-provider control plane are active runtime systems; see `docs/AUTH_SETUP.md` and `docs/DATA_PROVIDER_SPEC.md` for current architecture.

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   ensureProjectDriveTree,
   upsertWorkspaceResource,
@@ -52,14 +53,14 @@ export async function handleListProjectReleases(
   projectId: string
 ): Promise<Response> {
   try {
-    await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
       'viewer',
     ]);
 
-    const sitesRows = await env.DB.prepare(
+    const sitesRows = await database(env).prepare(
       `SELECT site_id, site_slug, site_name, status, active_publish_version, active_build_id
        FROM sites WHERE project_id = ? ORDER BY created_at ASC`
     )
@@ -77,7 +78,7 @@ export async function handleListProjectReleases(
     const releases: ProjectReleaseHistoryRow[] = [];
 
     for (const s of projectSites) {
-      const relRows = await env.DB.prepare(
+      const relRows = await database(env).prepare(
         `SELECT * FROM site_release_history WHERE site_id = ? ORDER BY created_at DESC LIMIT 30`
       )
         .bind(s.site_id)
@@ -118,7 +119,7 @@ export async function handleSaveProjectExport(
   }
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -141,7 +142,7 @@ export async function handleSaveProjectExport(
       ...(body.snapshot ? { snapshot: body.snapshot } : {}),
     });
 
-    await upsertWorkspaceResource(env.DB, {
+    await upsertWorkspaceResource(database(env), {
       ownerId: access.project.owner_id,
       orgId: access.project.org_id,
       projectId,

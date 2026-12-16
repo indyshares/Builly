@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import {
   driveFetchWithRetry,
@@ -196,13 +197,13 @@ export async function handleOwnerPublishSite(
     request.headers.get('Idempotency-Key')?.trim() ||
     generateOperationId('op_pub');
 
-  const existingSite = await env.DB.prepare(
+  const existingSite = await database(env).prepare(
     `SELECT site_id, owner_id, org_id, project_id FROM site_registry WHERE site_slug = ?`
   )
     .bind(siteSlug)
     .first<{ site_id: string; owner_id: string; org_id: string | null; project_id: string | null }>();
 
-  const existingHierarchySite = await env.DB.prepare(
+  const existingHierarchySite = await database(env).prepare(
     `SELECT site_id, owner_id, org_id, project_id, drive_config_folder_id, canonical_revision
      FROM sites WHERE site_slug = ? LIMIT 1`
   )
@@ -239,7 +240,7 @@ export async function handleOwnerPublishSite(
 
   if (body.projectId) {
     try {
-      const access = await requireProjectAccess(env.DB, body.projectId, session.ownerId, [
+      const access = await requireProjectAccess(database(env), body.projectId, session.ownerId, [
         'owner',
         'admin',
         'editor',
@@ -252,7 +253,7 @@ export async function handleOwnerPublishSite(
     }
   } else if (body.orgId) {
     try {
-      const access = await requireOrgMembership(env.DB, body.orgId, session.ownerId, [
+      const access = await requireOrgMembership(database(env), body.orgId, session.ownerId, [
         'owner',
         'admin',
         'editor',
@@ -265,7 +266,7 @@ export async function handleOwnerPublishSite(
   }
 
   if (verifiedProjectId) {
-    const pubMod = await env.DB.prepare(
+    const pubMod = await database(env).prepare(
       `SELECT enabled FROM project_modules WHERE project_id = ? AND module_key = 'publishing' LIMIT 1`
     )
       .bind(verifiedProjectId)
@@ -614,7 +615,7 @@ export async function handleOwnerPublishSite(
       async updateProjection() {
         const scrubbedJson = JSON.stringify(cleanSnapshot);
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `INSERT INTO public_runtime_artifacts (
              site_id, publish_version, build_id, integrity_hash, snapshot_json, drive_file_id, indexed_at
            ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -649,7 +650,7 @@ export async function handleOwnerPublishSite(
           ).catch(() => undefined);
         }
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `INSERT INTO site_release_history (
              id, site_id, site_slug, owner_id, publish_version, build_id,
              runtime_config_drive_file_id, publish_manifest_drive_file_id, integrity_hash,
@@ -672,7 +673,7 @@ export async function handleOwnerPublishSite(
           )
           .run();
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `INSERT INTO site_registry (
              site_id, site_slug, custom_domain, owner_id, org_id, project_id, site_name, status,
              active_publish_version, active_build_id,
@@ -723,7 +724,7 @@ export async function handleOwnerPublishSite(
           )
           .run();
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `UPDATE sites
            SET site_name = ?,
                site_slug = ?,
@@ -759,7 +760,7 @@ export async function handleOwnerPublishSite(
         if (Array.isArray(body.datasetResources)) {
           for (const resItem of body.datasetResources) {
             if (!resItem.spreadsheetId || !resItem.datasetKey) continue;
-            await env.DB.prepare(
+            await database(env).prepare(
               `INSERT INTO site_dataset_resources (
                  resource_id, site_id, owner_id, domain_kind, dataset_key,
                  spreadsheet_id, worksheet_name, schema_version, status, updated_at
@@ -788,7 +789,7 @@ export async function handleOwnerPublishSite(
         if (Array.isArray(body.formDestinations)) {
           for (const fd of body.formDestinations) {
             if (!fd.formId || !fd.destinationSpreadsheetId) continue;
-            await env.DB.prepare(
+            await database(env).prepare(
               `INSERT INTO site_form_destinations (
                  id, site_id, form_id, owner_id, form_name, category_id,
                  destination_spreadsheet_id, destination_worksheet_name,
@@ -854,7 +855,7 @@ export async function handleOwnerRollbackSite(
     request.headers.get('Idempotency-Key')?.trim() ||
     generateOperationId('op_rollback');
 
-  const target = await env.DB.prepare(
+  const target = await database(env).prepare(
     `SELECT * FROM site_release_history
      WHERE site_slug = ? AND owner_id = ? AND publish_version = ?
      ORDER BY created_at DESC LIMIT 1`
@@ -917,7 +918,7 @@ export async function handleOwnerRollbackSite(
         const cleanSnap = scrubSnapshotForVisitor(rawSnap);
         const rollbackAt = new Date().toISOString();
 
-        const siteRow = await env.DB.prepare(
+        const siteRow = await database(env).prepare(
           `SELECT drive_config_folder_id FROM sites WHERE site_id = ? AND owner_id = ? LIMIT 1`
         )
           .bind(target.site_id, session.ownerId)
@@ -965,7 +966,7 @@ export async function handleOwnerRollbackSite(
         }
 
         const scrubbedJson = JSON.stringify(cleanSnap);
-        await env.DB.prepare(
+        await database(env).prepare(
           `INSERT INTO public_runtime_artifacts (
              site_id, publish_version, build_id, integrity_hash, snapshot_json, drive_file_id, indexed_at
            ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -998,7 +999,7 @@ export async function handleOwnerRollbackSite(
           ).catch(() => undefined);
         }
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `UPDATE site_registry
            SET active_publish_version = ?,
                active_build_id = ?,
@@ -1029,7 +1030,7 @@ export async function handleOwnerRollbackSite(
           )
           .run();
 
-        await env.DB.prepare(
+        await database(env).prepare(
           `UPDATE sites
            SET active_publish_version = ?,
                active_build_id = ?,

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { mintOwnerGoogleAccessToken } from '../services/googleTokenVault';
 import {
   checkRateLimit,
@@ -92,7 +93,7 @@ async function loadActiveRuntimeSnapshot(
 
   // 3. Derived D1 public_runtime_artifacts index (continues serving even if owner OAuth disconnects)
   if (site.site_id && site.active_publish_version) {
-    const artifactRow = await env.DB.prepare(
+    const artifactRow = await database(env).prepare(
       `SELECT snapshot_json FROM public_runtime_artifacts
        WHERE site_id = ? AND publish_version = ?
        LIMIT 1`
@@ -129,7 +130,7 @@ async function loadActiveRuntimeSnapshot(
   const cleanSnapshot = scrubSnapshotForVisitor(rawJson);
   const cleanJsonStr = JSON.stringify(cleanSnapshot);
 
-  await env.DB.prepare(
+  await database(env).prepare(
     `INSERT INTO public_runtime_artifacts (
        site_id, publish_version, build_id, integrity_hash, snapshot_json, drive_file_id, indexed_at
      ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -317,7 +318,7 @@ export async function handlePublicCmsQuery(
     }
 
     // Also check if a partitioned dataset spreadsheet is registered for live Sheets reads
-    const registeredResource = await env.DB.prepare(
+    const registeredResource = await database(env).prepare(
       `SELECT * FROM site_dataset_resources
        WHERE site_id = ? AND domain_kind = 'cms' AND dataset_key = ? AND status = 'active' LIMIT 1`
     )
@@ -426,7 +427,7 @@ export async function handlePublicFormSubmit(
     request.headers.get('Idempotency-Key')?.trim() ||
     `auto_${site.site_id}_${formId}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-  const existingIdem = await env.DB.prepare(
+  const existingIdem = await database(env).prepare(
     `SELECT submission_id, inbox_item_id, status FROM form_submission_idempotency WHERE idempotency_key = ?`
   )
     .bind(idempotencyKey)
@@ -442,7 +443,7 @@ export async function handlePublicFormSubmit(
   }
 
   // Server-authoritative destination lookup (never accepts destination from client browser!)
-  const dest = await env.DB.prepare(
+  const dest = await database(env).prepare(
     `SELECT * FROM site_form_destinations WHERE site_id = ? AND form_id = ? AND status = 'active' LIMIT 1`
   )
     .bind(site.site_id, formId)
@@ -486,7 +487,7 @@ export async function handlePublicFormSubmit(
   const submissionId = existingIdem?.submission_id || `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const inboxItemId = existingIdem?.inbox_item_id || `inb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-  await env.DB.prepare(
+  await database(env).prepare(
     `INSERT OR REPLACE INTO form_submission_idempotency (
        idempotency_key, site_id, form_id, submission_id, inbox_item_id, status, error_detail, created_at
      ) VALUES (?, ?, ?, ?, ?, 'pending', '', ?)`
@@ -525,7 +526,7 @@ export async function handlePublicFormSubmit(
       throw new Error(`SHEETS_APPEND_${appendRes.status}`);
     }
 
-    await env.DB.prepare(
+    await database(env).prepare(
       `UPDATE form_submission_idempotency SET status = 'persisted' WHERE idempotency_key = ?`
     )
       .bind(idempotencyKey)
@@ -539,7 +540,7 @@ export async function handlePublicFormSubmit(
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'SUBMISSION_WRITE_FAILED';
-    await env.DB.prepare(
+    await database(env).prepare(
       `UPDATE form_submission_idempotency SET status = 'partial_error', error_detail = ? WHERE idempotency_key = ?`
     )
       .bind(detail, idempotencyKey)

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   driveFetchWithRetry,
   verifyDriveParent,
@@ -101,7 +102,7 @@ async function ensureAndSyncInboxDatasets(params: {
     operationId,
   } = params;
 
-  const existingRows = await env.DB.prepare(
+  const existingRows = await database(env).prepare(
     `SELECT resource_key, spreadsheet_id, title FROM workspace_resources
      WHERE project_id = ? AND resource_kind IN ('inbox_sheet', 'inbox_spreadsheet') AND status = 'active'
      ORDER BY created_at ASC`
@@ -228,7 +229,7 @@ async function ensureAndSyncInboxDatasets(params: {
         );
       }
 
-      await upsertWorkspaceResource(env.DB, {
+      await upsertWorkspaceResource(database(env), {
         ownerId,
         orgId,
         projectId,
@@ -313,7 +314,7 @@ export async function handleGetProjectInbox(
   projectId: string
 ): Promise<Response> {
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -321,7 +322,7 @@ export async function handleGetProjectInbox(
     ]);
     const ownerAccountId = access.project.owner_id || session.ownerId;
 
-    const sitesRows = await env.DB.prepare(
+    const sitesRows = await database(env).prepare(
       `SELECT site_id, site_slug, site_name, status FROM sites WHERE project_id = ?`
     )
       .bind(projectId)
@@ -355,7 +356,7 @@ export async function handleGetProjectInbox(
     }> = [];
 
     for (const sId of siteIds) {
-      const destRows = await env.DB.prepare(
+      const destRows = await database(env).prepare(
         `SELECT id, site_id, form_id, form_name, category_id, destination_spreadsheet_id,
                 destination_worksheet_name, inbox_registry_spreadsheet_id, status, updated_at
          FROM site_form_destinations
@@ -365,7 +366,7 @@ export async function handleGetProjectInbox(
         .all<(typeof destinations)[number]>();
       destinations.push(...(destRows.results || []));
 
-      const idempRows = await env.DB.prepare(
+      const idempRows = await database(env).prepare(
         `SELECT idempotency_key, site_id, form_id, submission_id, inbox_item_id,
                 status, error_detail, created_at
          FROM form_submission_idempotency
@@ -377,7 +378,7 @@ export async function handleGetProjectInbox(
       deliveryLogs.push(...(idempRows.results || []));
     }
 
-    const resourceRows = await env.DB.prepare(
+    const resourceRows = await database(env).prepare(
       `SELECT resource_kind, resource_key, drive_file_id, spreadsheet_id, title
        FROM workspace_resources
        WHERE project_id = ? AND status = 'active'
@@ -418,7 +419,7 @@ export async function handleGetProjectInbox(
         datasetSpreadsheets?: Record<string, string>;
         savedState?: Record<string, unknown> | null;
         remoteSubmissions?: RemoteSheetSubmission[];
-      }>(env.DB, {
+      }>(database(env), {
         ownerId: ownerAccountId,
         resourceType: 'inbox_state',
         resourceId: projectId,
@@ -540,7 +541,7 @@ export async function handleGetProjectInbox(
       }
     }
 
-    const syncedCache = await writeManagementCache(env.DB, {
+    const syncedCache = await writeManagementCache(database(env), {
       ownerId: ownerAccountId,
       resourceType: 'inbox_state',
       resourceId: projectId,
@@ -614,7 +615,7 @@ export async function handleSyncProjectInbox(
   const expectedEtag = body.expectedEtag || request.headers.get('If-Match')?.trim() || undefined;
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -652,7 +653,7 @@ export async function handleSyncProjectInbox(
             })
           ).id;
 
-        const existingStateRes = await env.DB.prepare(
+        const existingStateRes = await database(env).prepare(
           `SELECT drive_file_id FROM workspace_resources
            WHERE project_id = ? AND resource_kind = 'inbox_state' AND resource_key = 'default' AND status = 'active'
            LIMIT 1`
@@ -739,7 +740,7 @@ export async function handleSyncProjectInbox(
           }
         );
 
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: ownerAccountId,
           orgId: access.project.org_id,
           projectId,
@@ -772,7 +773,7 @@ export async function handleSyncProjectInbox(
           tabsSynced = sheetRes.tabsSynced;
         }
 
-        await writeManagementCache(env.DB, {
+        await writeManagementCache(database(env), {
           ownerId: ownerAccountId,
           resourceType: 'inbox_state',
           resourceId: projectId,

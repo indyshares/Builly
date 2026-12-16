@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   driveJson,
   ensureProjectDriveTree,
@@ -148,10 +149,10 @@ export async function handleMigrationPlan(
   };
 
   if (body.targetOrgId) {
-    await requireOrgMembership(env.DB, body.targetOrgId, session.ownerId, ['owner', 'admin', 'editor']);
+    await requireOrgMembership(database(env), body.targetOrgId, session.ownerId, ['owner', 'admin', 'editor']);
   }
 
-  const orgRows = await env.DB.prepare(
+  const orgRows = await database(env).prepare(
     `SELECT o.*, m.role AS role
      FROM organizations o
      INNER JOIN organization_members m ON m.org_id = o.org_id
@@ -169,14 +170,14 @@ export async function handleMigrationPlan(
 
   if (orgIds.length > 0) {
     const placeholders = orgIds.map(() => '?').join(',');
-    const projRes = await env.DB.prepare(
+    const projRes = await database(env).prepare(
       `SELECT * FROM projects WHERE org_id IN (${placeholders}) AND status = 'active' ORDER BY created_at ASC`
     )
       .bind(...orgIds)
       .all<ProjectRecord>();
     projects = projRes.results || [];
 
-    const resRows = await env.DB.prepare(
+    const resRows = await database(env).prepare(
       `SELECT * FROM workspace_resources WHERE org_id IN (${placeholders}) ORDER BY created_at ASC`
     )
       .bind(...orgIds)
@@ -186,7 +187,7 @@ export async function handleMigrationPlan(
     legacyResources = allRes.filter((r) => r.status === 'legacy');
   }
 
-  const unattachedReg = await env.DB.prepare(
+  const unattachedReg = await database(env).prepare(
     `SELECT * FROM site_registry
      WHERE owner_id = ? AND (project_id IS NULL OR project_id = '')
      ORDER BY updated_at DESC`
@@ -223,7 +224,7 @@ export async function handleMigrationPlan(
 
   // Also check unattached site_form_destinations / site_dataset_resources for those legacy sites
   for (const site of unattachedSites) {
-    const formDests = await env.DB.prepare(
+    const formDests = await database(env).prepare(
       `SELECT destination_spreadsheet_id, destination_worksheet_name, inbox_registry_spreadsheet_id
        FROM site_form_destinations WHERE site_id = ?`
     )
@@ -429,7 +430,7 @@ export async function handleMigrationExecute(
 
   const opKey = body.operationKey || headerIdempotencyKey;
   const cached = await readIdempotentMigrationResult<Record<string, unknown>>(
-    env.DB,
+    database(env),
     session.ownerId,
     opKey
   );
@@ -441,7 +442,7 @@ export async function handleMigrationExecute(
   if (!targetOrgId) {
     throw new HierarchyServiceError('Target Organization ID is required.', 400, 'INVALID_ORG_ID');
   }
-  const { org } = await requireOrgMembership(env.DB, targetOrgId, session.ownerId, [
+  const { org } = await requireOrgMembership(database(env), targetOrgId, session.ownerId, [
     'owner',
     'admin',
     'editor',
@@ -464,7 +465,7 @@ export async function handleMigrationExecute(
     if (!targetProjectId) {
       throw new HierarchyServiceError('Target Project ID is required.', 400, 'INVALID_PROJECT_ID');
     }
-    const { project } = await requireProjectAccess(env.DB, targetProjectId, session.ownerId, [
+    const { project } = await requireProjectAccess(database(env), targetProjectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -486,7 +487,7 @@ export async function handleMigrationExecute(
   const attachIds = Array.from(new Set(body.attachSiteIds || [])).filter(Boolean);
   const verifiedSites: SiteRegistryRecord[] = [];
   for (const sid of attachIds) {
-    const reg = await env.DB.prepare(
+    const reg = await database(env).prepare(
       `SELECT * FROM site_registry WHERE site_id = ? AND owner_id = ? LIMIT 1`
     )
       .bind(sid, session.ownerId)
@@ -514,10 +515,10 @@ export async function handleMigrationExecute(
     }
     const alreadyInAttach = verifiedSites.some((s) => s.site_slug === check.normalized);
     if (!alreadyInAttach) {
-      const existingSite = await env.DB.prepare(`SELECT site_id, owner_id FROM sites WHERE site_slug = ? LIMIT 1`)
+      const existingSite = await database(env).prepare(`SELECT site_id, owner_id FROM sites WHERE site_slug = ? LIMIT 1`)
         .bind(check.normalized)
         .first<{ site_id: string; owner_id: string }>();
-      const existingReg = await env.DB.prepare(
+      const existingReg = await database(env).prepare(
         `SELECT site_id, owner_id FROM site_registry WHERE site_slug = ? LIMIT 1`
       )
         .bind(check.normalized)
@@ -543,16 +544,16 @@ export async function handleMigrationExecute(
     }
   }
 
-  const d1Statements: D1PreparedStatement[] = [env.DB.prepare(`PRAGMA foreign_keys = ON`)];
+  const d1Statements: D1PreparedStatement[] = [database(env).prepare(`PRAGMA foreign_keys = ON`)];
   for (const reg of verifiedSites) {
     d1Statements.push(
-      env.DB.prepare(
+      database(env).prepare(
         `UPDATE site_registry SET org_id = ?, project_id = ?
          WHERE site_id = ? AND owner_id = ?`
       ).bind(targetOrgId, resolvedProject.project_id, reg.site_id, session.ownerId)
     );
     d1Statements.push(
-      env.DB.prepare(
+      database(env).prepare(
         `INSERT OR IGNORE INTO sites (
            site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
            status, active_publish_version, active_build_id, drive_config_folder_id, created_at, updated_at
@@ -575,7 +576,7 @@ export async function handleMigrationExecute(
   }
   if (validatedLocalSite) {
     d1Statements.push(
-      env.DB.prepare(
+      database(env).prepare(
         `INSERT OR IGNORE INTO sites (
            site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
            status, active_publish_version, active_build_id, drive_config_folder_id, created_at, updated_at
@@ -593,11 +594,11 @@ export async function handleMigrationExecute(
     );
   }
   if (d1Statements.length > 1) {
-    await env.DB.batch(d1Statements);
+    await database(env).batch(d1Statements);
   }
 
   if (verifiedSites.length > 0 || validatedLocalSite) {
-    const projectSitesRes = await env.DB.prepare(`SELECT site_id FROM sites WHERE project_id = ?`)
+    const projectSitesRes = await database(env).prepare(`SELECT site_id FROM sites WHERE project_id = ?`)
       .bind(resolvedProject.project_id)
       .all<{ site_id: string }>();
     const totalInProject = (projectSitesRes.results || []).length;
@@ -677,7 +678,7 @@ export async function handleMigrationExecute(
               backupFileId: savedBackup.fileId,
               backupFileName: backupName,
             });
-            await upsertWorkspaceResource(env.DB, {
+            await upsertWorkspaceResource(database(env), {
               ownerId: session.ownerId,
               orgId: targetOrgId,
               projectId: resolvedProject.project_id,
@@ -740,7 +741,7 @@ export async function handleMigrationExecute(
         const sourceDataRows = Math.max(0, sourceValues.length - 1);
 
         // Record source legacy spreadsheet pointer so owner can audit or archive after verification
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: session.ownerId,
           orgId: targetOrgId,
           projectId: resolvedProject.project_id,
@@ -753,7 +754,7 @@ export async function handleMigrationExecute(
         });
 
         // Reuse already-created partitioned dataset spreadsheet if one exists in D1
-        const existingTarget = await env.DB.prepare(
+        const existingTarget = await database(env).prepare(
           `SELECT spreadsheet_id, parent_folder_id FROM workspace_resources
            WHERE project_id = ? AND resource_kind = ? AND resource_key = ? AND status = 'active'
            LIMIT 1`
@@ -793,7 +794,7 @@ export async function handleMigrationExecute(
             { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}` } }
           );
 
-          await upsertWorkspaceResource(env.DB, {
+          await upsertWorkspaceResource(database(env), {
             ownerId: session.ownerId,
             orgId: targetOrgId,
             projectId: resolvedProject.project_id,
@@ -874,7 +875,7 @@ export async function handleMigrationExecute(
   };
 
   if (opKey) {
-    await env.DB.prepare(
+    await database(env).prepare(
       `INSERT OR IGNORE INTO console_operation_idempotency (operation_key, owner_id, operation_type, result_json, created_at)
        VALUES (?, ?, 'migration_execute', ?, ?)`
     )
@@ -901,7 +902,7 @@ export async function handleMigrationCleanup(
 
   const opKey = body.operationKey || headerIdempotencyKey;
   const cached = await readIdempotentMigrationResult<Record<string, unknown>>(
-    env.DB,
+    database(env),
     session.ownerId,
     opKey
   );
@@ -921,7 +922,7 @@ export async function handleMigrationCleanup(
   if (!targetOrgId) {
     throw new HierarchyServiceError('Target Organization ID is required.', 400, 'INVALID_ORG_ID');
   }
-  await requireOrgMembership(env.DB, targetOrgId, session.ownerId, ['owner', 'admin']);
+  await requireOrgMembership(database(env), targetOrgId, session.ownerId, ['owner', 'admin']);
 
   const nowIso = new Date().toISOString();
   const specificIds = Array.from(new Set(body.archiveLegacyResourceIds || [])).filter(Boolean);
@@ -929,7 +930,7 @@ export async function handleMigrationCleanup(
 
   if (specificIds.length > 0) {
     for (const rid of specificIds) {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE workspace_resources SET status = 'archived', updated_at = ?
          WHERE resource_id = ? AND org_id = ? AND status = 'legacy'`
       )
@@ -938,13 +939,13 @@ export async function handleMigrationCleanup(
       archivedCount++;
     }
   } else {
-    const legacyRows = await env.DB.prepare(
+    const legacyRows = await database(env).prepare(
       `SELECT resource_id FROM workspace_resources WHERE org_id = ? AND status = 'legacy'`
     )
       .bind(targetOrgId)
       .all<{ resource_id: string }>();
     for (const row of legacyRows.results || []) {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE workspace_resources SET status = 'archived', updated_at = ?
          WHERE resource_id = ? AND org_id = ? AND status = 'legacy'`
       )
@@ -954,7 +955,7 @@ export async function handleMigrationCleanup(
     }
   }
 
-  const remainingReg = await env.DB.prepare(
+  const remainingReg = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM site_registry WHERE owner_id = ? AND (project_id IS NULL OR project_id = '')`
   )
     .bind(session.ownerId)
@@ -970,7 +971,7 @@ export async function handleMigrationCleanup(
   };
 
   if (opKey) {
-    await env.DB.prepare(
+    await database(env).prepare(
       `INSERT OR IGNORE INTO console_operation_idempotency (operation_key, owner_id, operation_type, result_json, created_at)
        VALUES (?, ?, 'migration_cleanup', ?, ?)`
     )

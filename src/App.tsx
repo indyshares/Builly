@@ -59,14 +59,11 @@ import {
 } from './services/storageService';
 import { INITIAL_GOOGLE_WORKSPACE, DEMO_GOOGLE_WORKSPACE_TABS } from './data/initialSite';
 import {
-  LEGACY_GOOGLE_DATA_SCOPES,
-  GoogleAuthCancelledError,
   cancelGoogleSignIn,
   clearInMemoryAccessToken,
   disconnectGoogleWorkspace,
   getGoogleAccessToken,
   initGoogleAuth,
-  signInWithGoogleWorkspace,
 } from './services/googleAuthService';
 import {
   GoogleWorkspaceApiError,
@@ -79,7 +76,13 @@ import {
   verifySpreadsheetAccess,
 } from './services/googleWorkspaceApi';
 import { THEMES } from './data/themes';
-import { normalizeHexColor, resolveEffectiveTheme } from './services/themeService';
+import {
+  migrateSiteToThemeConfig,
+  normalizeHexColor,
+  resolveEffectiveTheme,
+} from './services/themeService';
+import { migrateSiteCms } from './services/cms/cmsService';
+import { useProjectDataProvider } from './features/data-provider/useProjectDataProvider';
 import {
   PageCreationMethod,
   cloneElementTreeWithNewIds,
@@ -255,6 +258,18 @@ export default function App({
   const [cmsInitialViewMode, setCmsInitialViewMode] = useState<CmsViewMode>('overview');
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const loadedProjectIdRef = useRef<string | undefined>(activeProjectId);
+
+  const providerBridge = useProjectDataProvider(activeProjectId, (document) => {
+    const payload = document.payload as SiteDocument | null;
+    if (!payload || !Array.isArray(payload.pages)) return;
+    const migrated = migrateSiteCms(
+      migrateSiteComponentsAndLayout(migrateSiteToThemeConfig(migrateSitePages(payload)))
+    );
+    setSite(migrated);
+    setSelectedId(null);
+    setHasUnsavedChanges(false);
+    setLastSavedTime(`Database revision ${document.revision}`);
+  });
 
   useEffect(() => {
     if (loadedProjectIdRef.current !== activeProjectId) {
@@ -471,14 +486,21 @@ export default function App({
     showToast('Redo applied');
   }, [history, site, showToast]);
 
-  const handleSaveDraft = useCallback(() => {
+  const handleSaveDraft = useCallback(async () => {
     const res = storageService.saveSiteDraft(site, activeProjectId);
-    if (res.success) {
-      setHasUnsavedChanges(false);
-      setLastSavedTime(res.timestamp);
-      showToast('Draft saved');
-    }
-  }, [site, activeProjectId, showToast]);
+    if (!res.success) return;
+
+    setHasUnsavedChanges(false);
+    setLastSavedTime(res.timestamp);
+
+    // The browser cache is always local. When a replacement database provider is
+    // active, persist the canonical document there too with optimistic locking.
+    const sync = await providerBridge.saveSiteDocument(activeProjectId || '', site);
+    if (sync === 'saved') showToast('Draft saved to project database');
+    else if (sync === 'conflict') showToast('A newer saved version exists — reload before saving again');
+    else if (sync === 'error') showToast('Local draft saved; database sync failed');
+    else showToast('Draft saved');
+  }, [site, activeProjectId, showToast, providerBridge]);
 
   const transformOwningTree = useCallback(
     (
@@ -2428,106 +2450,10 @@ export default function App({
     return token;
   }, []);
 
-  const handleConnectGoogle = useCallback(
-    async (forceConsent = false) => {
-      setWorkspace((prev) => ({
-        ...prev,
-        connectionStatus: 'connecting',
-        syncError: null,
-      }));
-
-      try {
-        const { user, accessToken } = await signInWithGoogleWorkspace(forceConsent);
-        const sameAccount =
-          Boolean(workspace.googleSubject && workspace.googleSubject === user.uid) ||
-          Boolean(workspace.userEmail && user.email && workspace.userEmail === user.email);
-        const keepLinkedSheet =
-          sameAccount && workspace.spreadsheetLinked && Boolean(workspace.spreadsheet.id);
-
-        const baseConnected: GoogleWorkspaceState = {
-          ...workspace,
-          isDemoMode: false,
-          connected: true,
-          connectionStatus: 'connected',
-          connectionHealth: 'healthy',
-          userEmail: user.email || '',
-          accountName: user.displayName || user.email || 'Google Account',
-          avatarUrl: user.photoURL || '',
-          googleSubject: user.uid,
-          grantedScopes: [...LEGACY_GOOGLE_DATA_SCOPES],
-          syncStatus: keepLinkedSheet ? 'syncing' : 'idle',
-          syncError: null,
-          lastSynced: keepLinkedSheet ? 'Syncing...' : 'Connected (no sheet linked)',
-          ...(keepLinkedSheet
-            ? {}
-            : {
-                spreadsheetLinked: false,
-                spreadsheetCanEdit: undefined,
-                missingSchemaTabs: [],
-                spreadsheet: { id: '', name: '', url: '', tabs: [] },
-              }),
-        };
-        persistWorkspace(baseConnected);
-
-        if (keepLinkedSheet && workspace.spreadsheet.id) {
-          const info = await verifySpreadsheetAccess(accessToken, workspace.spreadsheet.id);
-          const readRes = await readSpreadsheetTabs(accessToken, info.id);
-          const synced: GoogleWorkspaceState = {
-            ...baseConnected,
-            spreadsheetLinked: true,
-            spreadsheetCanEdit: info.canEdit,
-            schemaVersion: info.schemaVersion,
-            missingSchemaTabs: info.missingSchemaTabs,
-            syncStatus: 'synced',
-            syncError: null,
-            lastReadAt: readRes.readAt,
-            lastSynced: readRes.readAt,
-            lastSyncSummary: {
-              operation: 'refresh',
-              recordsRead: readRes.totalRecords,
-              timestamp: readRes.readAt,
-            },
-            spreadsheet: {
-              id: info.id,
-              name: info.name,
-              url: info.url,
-              tabs: readRes.tabs,
-            },
-          };
-          persistWorkspace(synced);
-          showToast(`Reconnected & synced ${readRes.totalRecords} rows`);
-        } else {
-          showToast(`Connected as ${user.email || 'Google user'}`);
-        }
-      } catch (err) {
-        if (err instanceof GoogleAuthCancelledError) {
-          setWorkspace((prev) => {
-            if (prev.connectionStatus !== 'connecting') return prev;
-            const fallbackStatus =
-              (prev.spreadsheetLinked && prev.spreadsheet?.id) || prev.userEmail
-                ? ('needs_reauth' as const)
-                : ('not_connected' as const);
-            const next: GoogleWorkspaceState = {
-              ...prev,
-              connected: false,
-              connectionStatus: fallbackStatus,
-              connectionHealth:
-                fallbackStatus === 'needs_reauth'
-                  ? ('degraded' as const)
-                  : ('disconnected' as const),
-              syncStatus: 'idle',
-              syncError: null,
-            };
-            storageService.saveGoogleWorkspace(next);
-            return next;
-          });
-          return;
-        }
-        handleWorkspaceError(err, 'Failed to connect Google Workspace.');
-      }
-    },
-    [workspace, persistWorkspace, showToast, handleWorkspaceError]
-  );
+  const handleConnectGoogle = useCallback(async () => {
+    setIsGoogleSetupModalOpen(false);
+    onOpenWorkspaceConnect?.();
+  }, [onOpenWorkspaceConnect]);
 
   const handleCancelConnectGoogle = useCallback(() => {
     cancelGoogleSignIn();
@@ -3762,7 +3688,7 @@ export default function App({
     onRestoreRelease: handleRestoreRelease,
     onOpenSheetsEditor: () => setIsSheetsEditorModalOpen(true),
     onOpenCmsWorkspace: () => setIsCmsWorkspaceModalOpen(true),
-    onOpenGoogleSetup: () => setIsGoogleSetupModalOpen(true),
+    onOpenGoogleSetup: () => onOpenWorkspaceConnect?.(),
     onRefreshFromSheets: handleRefreshFromSheets,
     onConnectGoogle: handleConnectGoogle,
     onClose: () => setOverlayPanel('none'),
@@ -3878,7 +3804,7 @@ export default function App({
         onSaveDraft={handleSaveDraft}
         onOpenPublishModal={() => setIsPublishModalOpen(true)}
         onOpenPublicSiteModal={() => setIsPublicSiteModalOpen(true)}
-        onOpenGoogleSetupModal={() => setIsGoogleSetupModalOpen(true)}
+        onOpenGoogleSetupModal={() => onOpenWorkspaceConnect?.()}
         onOpenSheetsEditorModal={() => setIsSheetsEditorModalOpen(true)}
         onOpenCmsModal={() => setIsCmsWorkspaceModalOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
@@ -4040,7 +3966,7 @@ export default function App({
                 }}
                 onOpenSheetsModal={() => setIsSheetsEditorModalOpen(true)}
                 onOpenCmsModal={() => setIsCmsWorkspaceModalOpen(true)}
-                onOpenGoogleModal={() => setIsGoogleSetupModalOpen(true)}
+                onOpenGoogleModal={() => onOpenWorkspaceConnect?.()}
                 onOpenPublicSiteModal={() => setIsPublicSiteModalOpen(true)}
                 onOpenExportModal={() => setIsExportModalOpen(true)}
                 onClose={() => setOverlayPanel('none')}
@@ -4198,7 +4124,7 @@ export default function App({
         onRefreshFromSheets={handleRefreshFromSheets}
         onSaveTabsToSheets={handleSaveTabsToSheets}
         onSaveDemoTabs={handleSaveDemoTabs}
-        onOpenGoogleSetup={() => setIsGoogleSetupModalOpen(true)}
+        onOpenGoogleSetup={() => onOpenWorkspaceConnect?.()}
         onConnectGoogle={handleConnectGoogle}
         onCancelConnectGoogle={handleCancelConnectGoogle}
       />

@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { decryptSecret, encryptSecret } from '../security/encryption';
 import { resolveGoogleOAuthCredentials } from '../security/googleOAuthCredentials';
 import { StoredCredentialRow, WorkerEnv } from '../types';
@@ -18,7 +19,7 @@ export async function saveEncryptedWorkspaceCredential(
   const { ciphertext, iv } = await encryptSecret(params.refreshToken, env.TOKEN_ENCRYPTION_KEY);
   const now = new Date().toISOString();
 
-  await env.DB.prepare(
+  await database(env).prepare(
     `INSERT INTO workspace_credentials (
        owner_id, google_subject, google_oidc_sub, google_email, google_name, google_avatar,
        granted_scopes, encrypted_refresh_token, encryption_iv, status, created_at, updated_at
@@ -67,7 +68,7 @@ export async function getSafeWorkspaceStatus(
   grantedScopes: string[];
   updatedAt: string | null;
 }> {
-  const row = await env.DB.prepare(
+  const row = await database(env).prepare(
     `SELECT owner_id, google_subject, google_email, google_name, google_avatar,
             granted_scopes, status, updated_at
      FROM workspace_credentials WHERE owner_id = ?`
@@ -118,7 +119,7 @@ export async function mintOwnerGoogleAccessToken(
   env: WorkerEnv,
   ownerId: string
 ): Promise<{ accessToken: string; grantedScopes: string[] }> {
-  const row = await env.DB.prepare(
+  const row = await database(env).prepare(
     `SELECT encrypted_refresh_token, encryption_iv, granted_scopes, status
      FROM workspace_credentials WHERE owner_id = ?`
   )
@@ -154,7 +155,7 @@ export async function mintOwnerGoogleAccessToken(
 
   if (!tokenRes.ok || !data.access_token) {
     if (data.error === 'invalid_grant') {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE workspace_credentials SET status = 'needs_reauth', updated_at = ? WHERE owner_id = ?`
       )
         .bind(new Date().toISOString(), ownerId)
@@ -177,7 +178,7 @@ export async function revokeAndDeleteWorkspaceCredential(
   env: WorkerEnv,
   ownerId: string
 ): Promise<void> {
-  const row = await env.DB.prepare(
+  const row = await database(env).prepare(
     `SELECT encrypted_refresh_token, encryption_iv FROM workspace_credentials WHERE owner_id = ?`
   )
     .bind(ownerId)
@@ -202,7 +203,7 @@ export async function revokeAndDeleteWorkspaceCredential(
     }
   }
 
-  await env.DB.prepare(`DELETE FROM workspace_credentials WHERE owner_id = ?`)
+  await database(env).prepare(`DELETE FROM workspace_credentials WHERE owner_id = ?`)
     .bind(ownerId)
     .run();
 }

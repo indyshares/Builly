@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { WorkerEnv } from '../types';
 import {
   DRIVE_FOLDER_MIME,
@@ -225,7 +226,7 @@ export async function bootstrapAccountDrive(
   // 1. Discover Builly root using trusted appProperties + 'root' in parents
   let rootFolderId = options?.selectedRootFolderId?.trim() || '';
   if (!rootFolderId) {
-    rootFolderId = await readStoredAccountResourceId(env.DB, ownerId, 'builly_root');
+    rootFolderId = await readStoredAccountResourceId(database(env), ownerId, 'builly_root');
   }
 
   if (rootFolderId) {

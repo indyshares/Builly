@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { verifyDriveParent } from '../services/driveCanonicalClient';
 import {
   driveJson,
@@ -187,7 +188,7 @@ export async function handleListProjectAssets(
   projectId: string
 ): Promise<Response> {
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -195,7 +196,7 @@ export async function handleListProjectAssets(
     ]);
     const ownerAccountId = access.project.owner_id || session.ownerId;
 
-    const resourceRows = await env.DB.prepare(
+    const resourceRows = await database(env).prepare(
       `SELECT resource_kind, drive_file_id, title
        FROM workspace_resources
        WHERE project_id = ? AND status = 'active'
@@ -216,7 +217,7 @@ export async function handleListProjectAssets(
       const cached = await readManagementCache<{
         manifestFileId?: string;
         assets?: StoredAssetManifestEntry[];
-      }>(env.DB, {
+      }>(database(env), {
         ownerId: ownerAccountId,
         resourceType: 'assets_manifest',
         resourceId: projectId,
@@ -254,7 +255,7 @@ export async function handleListProjectAssets(
       ? await readManifestFromDrive(accessToken, assetsRootId, manifestId)
       : { fileId: manifestId, revision: 1, entries: [] };
 
-    const syncedCache = await writeManagementCache(env.DB, {
+    const syncedCache = await writeManagementCache(database(env), {
       ownerId: ownerAccountId,
       resourceType: 'assets_manifest',
       resourceId: projectId,
@@ -374,7 +375,7 @@ export async function handleUploadProjectAsset(
   }
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -393,7 +394,7 @@ export async function handleUploadProjectAsset(
       );
     }
 
-    const orgRow = await env.DB.prepare(
+    const orgRow = await database(env).prepare(
       `SELECT org_slug FROM organizations WHERE org_id = ? LIMIT 1`
     )
       .bind(access.project.org_id)
@@ -532,7 +533,7 @@ export async function handleUploadProjectAsset(
           }
         );
 
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: ownerAccountId,
           orgId: access.project.org_id,
           projectId,
@@ -545,7 +546,7 @@ export async function handleUploadProjectAsset(
           lastOperationId: operationId,
         });
 
-        await writeManagementCache(env.DB, {
+        await writeManagementCache(database(env), {
           ownerId: ownerAccountId,
           resourceType: 'assets_manifest',
           resourceId: projectId,
@@ -597,7 +598,7 @@ export async function handleDeleteProjectAsset(
   const expectedEtag = request.headers.get('If-Match')?.trim() || undefined;
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -677,7 +678,7 @@ export async function handleDeleteProjectAsset(
           }
         );
 
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: ownerAccountId,
           orgId: access.project.org_id,
           projectId,
@@ -690,7 +691,7 @@ export async function handleDeleteProjectAsset(
           lastOperationId: operationId,
         });
 
-        await writeManagementCache(env.DB, {
+        await writeManagementCache(database(env), {
           ownerId: ownerAccountId,
           resourceType: 'assets_manifest',
           resourceId: projectId,
@@ -725,7 +726,7 @@ export async function handleGetProjectAssetContent(
   driveFileId: string
 ): Promise<Response> {
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -733,7 +734,7 @@ export async function handleGetProjectAssetContent(
     ]);
     const ownerAccountId = access.project.owner_id || session.ownerId;
 
-    const resourceRows = await env.DB.prepare(
+    const resourceRows = await database(env).prepare(
       `SELECT resource_kind, drive_file_id FROM workspace_resources
        WHERE project_id = ? AND status = 'active'
          AND resource_kind IN ('assets_root', 'assets_manifest')`

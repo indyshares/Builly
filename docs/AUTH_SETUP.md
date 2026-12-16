@@ -44,7 +44,7 @@ The Worker does **not** need a Supabase secret/service-role key for ordinary ses
 
 ### Recovery migration and secret setup
 
-1. The Supabase migrations `20261212000000_account_backup_codes.sql` and `20261213000000_control_plane_foundation.sql` have been applied to the configured Supabase project using the local `DATABASE_URL`. To apply future SQL migrations, review the pending list first with `npx supabase db push --dry-run --remote="$DIRECT_URL"`; then run `npx supabase db push --remote="$DIRECT_URL"` and confirm the target before accepting.
+1. The Supabase migrations `20261212000000_account_backup_codes.sql`, `20261213000000_control_plane_foundation.sql`, `20261214000000_data_provider_providers.sql` and `20261215000000_managed_project_documents.sql` have been applied to the configured Supabase project using the local `DATABASE_URL` (the direct pooler DNS did not resolve in this environment). To apply future SQL migrations, review the pending list first with `npx supabase db push --dry-run --remote="$DIRECT_URL"`; if DNS fails, use the same command with `DATABASE_URL`; then run `npx supabase db push --remote=<url>` and confirm the target before accepting.
 2. Apply D1 migration `worker/migrations/0008_backup_code_rate_limits.sql` to the `builly-project` database. A Worker deploy does not apply D1 migrations automatically.
 3. Set the two non-secret Worker variables in the Cloudflare dashboard: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
 4. Add Worker secrets to `builly-project`:

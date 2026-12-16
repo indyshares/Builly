@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   createD1AuthStore,
   resolveBuillySession,
@@ -30,7 +31,7 @@ export async function requireSession(
   request: Request,
   env: WorkerEnv
 ): Promise<{ session?: VerifiedSession; errorResponse?: Response }> {
-  const store = env.AUTH_STORE || createD1AuthStore(env.DB);
+  const store = env.AUTH_STORE || createD1AuthStore(database(env));
   const bearer = request.headers.get('Authorization') || '';
   const match = bearer.match(/^Bearer\s+(.+)$/i);
   const cookieToken = env.AUTH_STORE ? readSessionCookie(request) : null;
@@ -95,7 +96,7 @@ export async function requireSession(
     let ownerId = user.id;
     const googleIdentity = user.identities?.find((identity) => identity.provider === 'google' && identity.id);
     if (googleIdentity?.id) {
-      const legacy = await env.DB.prepare(
+      const legacy = await database(env).prepare(
         'SELECT account_id FROM external_identities WHERE provider = ? AND subject = ? LIMIT 1'
       ).bind('google', googleIdentity.id).first<{ account_id: string }>();
       if (legacy?.account_id) ownerId = legacy.account_id;

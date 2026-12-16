@@ -912,38 +912,26 @@ export const ConsolePage: React.FC<ConsolePageProps> = ({
             accessToken={accessToken}
             ownerEmail={owner.email}
             onCompleted={loadBootstrap}
-            onOpenWorkspaceConnect={() => onNavigate('/workspace')}
+            onOpenDatabaseSetup={() => onNavigate('/workspace')}
           />
         )}
 
         {!loading && bootstrap && !bootstrap.needsOnboarding && (
           <>
-            {/* Account-Level Google Workspace Status */}
+            {/* Project database provider setup */}
             <section className="rounded-2xl border border-[#211B2E]/10 bg-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3 min-w-0">
                 <div
-                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                    bootstrap.googleWorkspace.connected && !bootstrap.googleWorkspace.needsReauth
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-amber-50 text-amber-700'
-                  }`}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-violet-50 text-[#6C2CEB]"
                 >
-                  <Cloud className="w-4 h-4" />
+                  <Database className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#211B2E]">
                     {t('console.accountWorkspaceTitle')}
                   </div>
                   <p className="text-xs text-[#4A435C] mt-0.5">
-                    {bootstrap.googleWorkspace.connected
-                      ? bootstrap.googleWorkspace.needsReauth
-                        ? t('console.accountWorkspaceNeedsReauth', {
-                            email: bootstrap.googleWorkspace.account?.email || owner.email,
-                          })
-                        : t('console.accountWorkspaceConnected', {
-                            email: bootstrap.googleWorkspace.account?.email || owner.email,
-                          })
-                      : t('console.accountWorkspaceDisconnected')}
+                    {t('console.accountWorkspaceDisconnected')}
                   </p>
                 </div>
               </div>
@@ -953,9 +941,7 @@ export const ConsolePage: React.FC<ConsolePageProps> = ({
                 className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-[#211B2E]/15 hover:bg-[#F7F6FA] text-xs font-semibold text-[#211B2E] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <span>
-                  {bootstrap.googleWorkspace.connected
-                    ? t('console.manageWorkspaceBtn')
-                    : t('console.connectWorkspaceBtn')}
+                  {t('console.connectWorkspaceBtn')}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>

@@ -1,20 +1,32 @@
 # Connect Your Own Supabase
 
-## Important status
+BYO Supabase connections are supported by the Worker gateway. The browser never receives your Supabase secret key, and Builly treats your Supabase Auth identity only as Builly owner identity — it is not authorization for your project data.
 
-BYO website-data connections are **not implemented yet**. Do not paste a customer project secret key into Builly or expect the current Builder to write its website data to a new Supabase project. Current website data remains in the existing legacy storage paths. This guide records the intended setup so users are not misled.
+## 1. Prepare the Supabase project
 
-## When BYO setup is released
+1. Sign in at [supabase.com](https://supabase.com), create an Organization, then **New project**. Save the database password privately and choose a region near your users.
+2. Open **Project Settings → API Keys** and note the Project URL and secret key. The URL must be the canonical `https://<project-ref>.supabase.co` form.
+3. Run [`supabase/customer_schema/builly_project_documents.sql`](../../supabase/customer_schema/builly_project_documents.sql) in the project's SQL editor. It creates one namespaced table and does not overwrite existing tables. The gateway tests for this table before activating the connection.
 
-1. Open [supabase.com](https://supabase.com), sign in and create an Organization.
-2. Choose **New project**, name it, set a strong database password and save it privately, select a region near your users, then wait for provisioning.
-3. In the project dashboard, open **Connect** or **Project Settings → API Keys** to locate Project URL and Publishable key.
-4. Builly will validate the HTTPS Supabase project URL and install only namespaced Builly schema/migrations without overwriting existing tables.
-5. The selected production architecture uses a Worker data gateway. A customer Secret key may be required for privileged gateway access; if so, Builly will explain its RLS-bypass power, encrypt it at rest, never return it and use strict Worker-side membership checks. A Publishable key alone is not treated as authorization.
-6. Test schema, RLS and Storage setup before creating the first site or publishing.
+## 2. Connect in Builly
 
-Never send a database password or secret key in support chats. Backups, compute, storage and bandwidth are governed by Supabase plan limits and billing; Free capacity is not unlimited or an availability guarantee.
+1. Open a project in the Console, then open **Database setup** (the `/workspace` page).
+2. Choose **Connect your own Supabase**.
+3. Enter a connection name, the HTTPS Project URL and the secret key. A publishable key may be supplied as an optional public identifier.
+4. Builly tests the connection server-side, encrypts the secret with `TOKEN_ENCRYPTION_KEY`, and activates the provider for that project only. The previous provider becomes `disconnected`; no data is deleted.
+
+## Secret key safety
+
+- The secret key has administrative/RLS-bypass power. Only enter it on the Builly database setup page served over HTTPS.
+- It is stored encrypted, never returned by an API, never logged, and never included in a browser bundle.
+- Do not send database passwords or secret keys in support chats.
+- Backups, compute, storage and bandwidth follow your Supabase plan limits and billing. Free capacity is not an availability guarantee.
 
 ## Troubleshooting
 
-Until BYO connections, schema validation, RLS tests and Storage policy installation ship, use the current supported legacy workflow or wait for the data-provider phase. Do not silently fall back between providers.
+- `SCHEMA_MISSING` — install the customer schema above.
+- `ENDPOINT_NOT_SUPABASE` — use the canonical `https://<project-ref>.supabase.co` URL.
+- `CONNECTION_SECRET_MISSING` — reconnect the provider; the encrypted secret is unavailable.
+- `DOCUMENT_CONFLICT` — another write saved a newer revision; reload before saving again.
+
+Changing providers does not migrate or delete existing Google Drive/Sheets data. A verified migration tool is required before the legacy source can be retired.

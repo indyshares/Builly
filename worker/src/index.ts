@@ -22,6 +22,7 @@ import {
   handlePublicResolveSite,
 } from './routes/publicRuntime';
 import { handleConsoleApiRequest } from './routes/consoleApi';
+import { handleDataProviderRequest } from './routes/dataProviders';
 import {
   handleAuthSession,
 } from './routes/auth';
@@ -91,6 +92,11 @@ export default {
         response = await handleRotateBackupCodes(request, env);
       } else if (pathname === '/api/auth/backup-codes/reset' && request.method === 'POST') {
         response = await handleBackupCodePasswordReset(request, env);
+      } else if (
+        pathname.startsWith('/api/console/data-connections') ||
+        pathname.startsWith('/api/data/')
+      ) {
+        response = await handleDataProviderRequest(request, env, pathname);
       } else if (pathname.startsWith('/api/console/')) {
         response = await handleConsoleApiRequest(request, env, pathname);
       } else if (pathname === '/api/workspace/status' && request.method === 'GET') {

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import {
   driveJson,
@@ -67,7 +68,7 @@ export async function handleDriveVerifyFile(
 
   try {
     // Verify fileId is registered to an authorized Builly resource or Builly root for this account
-    const knownRes = await env.DB.prepare(
+    const knownRes = await database(env).prepare(
       `SELECT wr.owner_id
        FROM workspace_resources wr
        LEFT JOIN organization_members m ON m.org_id = wr.org_id AND m.user_id = ? AND m.status = 'active'
@@ -78,7 +79,7 @@ export async function handleDriveVerifyFile(
       .first<{ owner_id: string }>();
 
     const knownReg = !knownRes
-      ? await env.DB.prepare(
+      ? await database(env).prepare(
           `SELECT owner_id FROM site_registry
            WHERE owner_id = ? AND (runtime_config_drive_file_id = ? OR publish_manifest_drive_file_id = ?)
            LIMIT 1`
@@ -176,8 +177,8 @@ export async function handleListProjectDriveFiles(
   }
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin', 'editor', 'viewer']);
-    const folderRow = await env.DB.prepare(
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin', 'editor', 'viewer']);
+    const folderRow = await database(env).prepare(
       `SELECT drive_file_id FROM workspace_resources
        WHERE project_id = ? AND resource_kind = ? AND resource_key = 'default' AND status = 'active'
        LIMIT 1`
@@ -224,10 +225,10 @@ export async function handleReadProjectDriveJson(
   const fileName = url.searchParams.get('fileName')?.trim();
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin', 'editor', 'viewer']);
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin', 'editor', 'viewer']);
     const { accessToken } = await mintOwnerGoogleAccessToken(env, access.project.owner_id || session.ownerId);
 
-    const projectFolderRows = await env.DB.prepare(
+    const projectFolderRows = await database(env).prepare(
       `SELECT drive_file_id, resource_kind FROM workspace_resources
        WHERE project_id = ? AND drive_file_id != '' AND status = 'active'`
     )
@@ -318,7 +319,7 @@ export async function handleWriteProjectDriveJson(
   }
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin', 'editor']);
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin', 'editor']);
     let accessToken: string;
     try {
       const minted = await mintOwnerGoogleAccessToken(env, access.project.owner_id || session.ownerId);

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   cleanupExpiredOAuthTransactions,
   createBuillySession,
@@ -24,7 +25,7 @@ import { WorkerEnv } from '../types';
 const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 function storeFor(env: WorkerEnv) {
-  return env.AUTH_STORE || createD1AuthStore(env.DB);
+  return env.AUTH_STORE || createD1AuthStore(database(env));
 }
 
 function sanitizeReturnTo(raw: unknown): string {

@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import {
   driveFetchWithRetry,
   verifyDriveParent,
@@ -114,7 +115,7 @@ async function ensureAndSyncCmsDatasets(params: {
     operationId,
   } = params;
 
-  const existingRows = await env.DB.prepare(
+  const existingRows = await database(env).prepare(
     `SELECT resource_key, spreadsheet_id, title FROM workspace_resources
      WHERE project_id = ? AND resource_kind IN ('cms_sheet', 'cms_spreadsheet') AND status = 'active'
      ORDER BY created_at ASC`
@@ -241,7 +242,7 @@ async function ensureAndSyncCmsDatasets(params: {
         );
       }
 
-      await upsertWorkspaceResource(env.DB, {
+      await upsertWorkspaceResource(database(env), {
         ownerId,
         orgId,
         projectId,
@@ -342,7 +343,7 @@ export async function handleGetProjectCms(
   projectId: string
 ): Promise<Response> {
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -350,7 +351,7 @@ export async function handleGetProjectCms(
     ]);
     const ownerAccountId = access.project.owner_id || session.ownerId;
 
-    const resourceRows = await env.DB.prepare(
+    const resourceRows = await database(env).prepare(
       `SELECT resource_kind, resource_key, drive_file_id, spreadsheet_id, parent_folder_id, title
        FROM workspace_resources
        WHERE project_id = ? AND status = 'active'
@@ -391,7 +392,7 @@ export async function handleGetProjectCms(
         spreadsheetId?: string;
         datasetSpreadsheets?: Record<string, string>;
         document?: CmsManifestPayload;
-      }>(env.DB, {
+      }>(database(env), {
         ownerId: ownerAccountId,
         resourceType: 'cms_manifest',
         resourceId: projectId,
@@ -494,7 +495,7 @@ export async function handleGetProjectCms(
     }
 
     const fullDoc = { ...manifest, richDocs };
-    const cachedSync = await writeManagementCache(env.DB, {
+    const cachedSync = await writeManagementCache(database(env), {
       ownerId: ownerAccountId,
       resourceType: 'cms_manifest',
       resourceId: projectId,
@@ -575,7 +576,7 @@ export async function handleSaveProjectCms(
   const expectedEtag = body.expectedEtag || request.headers.get('If-Match')?.trim() || undefined;
 
   try {
-    const access = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+    const access = await requireProjectAccess(database(env), projectId, session.ownerId, [
       'owner',
       'admin',
       'editor',
@@ -607,7 +608,7 @@ export async function handleSaveProjectCms(
         let currentRevision: number | undefined;
         let currentEtag: string | undefined = expectedEtag;
 
-        const manifestRow = await env.DB.prepare(
+        const manifestRow = await database(env).prepare(
           `SELECT drive_file_id FROM workspace_resources
            WHERE project_id = ? AND resource_kind = 'cms_manifest' AND resource_key = 'default' AND status = 'active'
            LIMIT 1`
@@ -716,7 +717,7 @@ export async function handleSaveProjectCms(
           }
         );
 
-        await upsertWorkspaceResource(env.DB, {
+        await upsertWorkspaceResource(database(env), {
           ownerId: ownerAccountId,
           orgId: access.project.org_id,
           projectId,
@@ -750,7 +751,7 @@ export async function handleSaveProjectCms(
           tabsSynced = sheetRes.tabsSynced;
         }
 
-        await writeManagementCache(env.DB, {
+        await writeManagementCache(database(env), {
           ownerId: ownerAccountId,
           resourceType: 'cms_manifest',
           resourceId: projectId,

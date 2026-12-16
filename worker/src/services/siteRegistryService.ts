@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { WorkerEnv } from '../types';
 
 export interface SiteRegistryRecord {
@@ -231,7 +232,7 @@ export async function resolvePublishedSiteBySlugOrHost(
   if (params.host) {
     const cleanHost = params.host.trim().toLowerCase().replace(/:\d+$/, '');
     if (cleanHost) {
-      const byHost = await env.DB.prepare(
+      const byHost = await database(env).prepare(
         `SELECT * FROM site_registry WHERE lower(custom_domain) = ? AND status = 'published' LIMIT 1`
       )
         .bind(cleanHost)
@@ -243,7 +244,7 @@ export async function resolvePublishedSiteBySlugOrHost(
   if (params.slug) {
     const cleanSlug = normalizeSlug(params.slug);
     if (!cleanSlug) return null;
-    const bySlug = await env.DB.prepare(
+    const bySlug = await database(env).prepare(
       `SELECT * FROM site_registry WHERE site_slug = ? AND status = 'published' LIMIT 1`
     )
       .bind(cleanSlug)
@@ -262,14 +263,14 @@ export async function checkRateLimit(
   const nowSec = Math.floor(Date.now() / 1000);
   const windowStart = nowSec - (nowSec % 60);
 
-  const existing = await env.DB.prepare(
+  const existing = await database(env).prepare(
     `SELECT window_start, count FROM runtime_rate_limits WHERE bucket_key = ?`
   )
     .bind(bucketKey)
     .first<{ window_start: number; count: number }>();
 
   if (!existing || existing.window_start !== windowStart) {
-    await env.DB.prepare(
+    await database(env).prepare(
       `INSERT INTO runtime_rate_limits (bucket_key, window_start, count)
        VALUES (?, ?, 1)
        ON CONFLICT(bucket_key) DO UPDATE SET window_start = excluded.window_start, count = 1`
@@ -284,7 +285,7 @@ export async function checkRateLimit(
   }
 
   const nextCount = existing.count + 1;
-  await env.DB.prepare(`UPDATE runtime_rate_limits SET count = ? WHERE bucket_key = ?`)
+  await database(env).prepare(`UPDATE runtime_rate_limits SET count = ? WHERE bucket_key = ?`)
     .bind(nextCount, bucketKey)
     .run();
 

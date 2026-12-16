@@ -23,14 +23,14 @@ interface OrgOnboardingCardProps {
   accessToken: string;
   ownerEmail: string;
   onCompleted: () => Promise<void> | void;
-  onOpenWorkspaceConnect: () => void;
+  onOpenDatabaseSetup: () => void;
 }
 
 export const OrgOnboardingCard: React.FC<OrgOnboardingCardProps> = ({
   accessToken,
   ownerEmail,
   onCompleted,
-  onOpenWorkspaceConnect,
+  onOpenDatabaseSetup,
 }) => {
   const { t } = useTranslation();
   const [inspecting, setInspecting] = useState(true);
@@ -88,9 +88,7 @@ export const OrgOnboardingCard: React.FC<OrgOnboardingCardProps> = ({
         if (!active) return;
         const emailPrefix = ownerEmail.split('@')[0]?.trim();
         setOrgName(emailPrefix ? `${emailPrefix}'s Organization` : 'Personal Organization');
-        setInspectError(
-          err instanceof Error ? err.message : 'Could not inspect existing Workspace resources.'
-        );
+        setInspectError('inspection_unavailable');
         setInspecting(false);
       });
 
@@ -185,7 +183,7 @@ export const OrgOnboardingCard: React.FC<OrgOnboardingCardProps> = ({
           className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-2.5 text-xs sm:text-sm text-amber-950"
         >
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>{inspectError}</span>
+          <span>{t('console.onboarding.inspectError')}</span>
         </div>
       )}
 
@@ -196,15 +194,13 @@ export const OrgOnboardingCard: React.FC<OrgOnboardingCardProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#6C2CEB]" />
               <span>{t('console.onboarding.inspectionFindingsTitle')}</span>
             </div>
-            {!inspection.googleWorkspace.connected && (
-              <button
-                type="button"
-                onClick={onOpenWorkspaceConnect}
-                className="text-xs font-semibold text-[#6C2CEB] hover:underline"
-              >
-                {t('console.connectWorkspaceBtn')}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onOpenDatabaseSetup}
+              className="text-xs font-semibold text-[#6C2CEB] hover:underline"
+            >
+              {t('console.connectWorkspaceBtn')}
+            </button>
           </div>
 
           {inspection.unattachedRegistrySites.length === 0 &&

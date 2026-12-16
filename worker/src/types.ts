@@ -1,4 +1,5 @@
 import type { AuthStore } from './services/buillyAuth';
+import type { DataConnectionRepository } from './services/dataProviders/types';
 
 export interface WorkerEnv {
   DB: D1Database;
@@ -19,6 +20,10 @@ export interface WorkerEnv {
   ALLOWED_FRONTEND_ORIGINS?: string;
   /** Test seam only; production always uses the D1 adapter. */
   AUTH_STORE?: AuthStore;
+  /** Test seam only; production always uses the Supabase data-provider repository. */
+  DATA_PROVIDER_REPO?: DataConnectionRepository;
+  /** Test seam: keep the injected D1 mock instead of the Supabase DB adapter. */
+  SUPABASE_DB_ADAPTER?: boolean;
 }
 
 export interface VerifiedSession {

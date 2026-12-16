@@ -7,7 +7,7 @@ import { ConsolePage } from './pages/ConsolePage';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { PublicSiteRuntimePage } from './pages/PublicSiteRuntimePage';
-import { WorkspaceConnectPage } from './pages/WorkspaceConnectPage';
+import { DatabaseSetupPage } from './pages/DatabaseSetupPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
@@ -169,7 +169,7 @@ const RouterContent: React.FC = () => {
       );
     }
 
-    return <WorkspaceConnectPage onNavigate={navigate} />;
+    return <DatabaseSetupPage onNavigate={navigate} />;
   }
 
   // Protected Visual Builder route (/builder, /editor, /app, or legacy ?page=...)

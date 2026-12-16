@@ -19,6 +19,7 @@ function env(): WorkerEnv {
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
     SUPABASE_SECRET_KEY: 'sb_secret_test',
     SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-jwt',
+    SUPABASE_DB_ADAPTER: false,
     BACKUP_CODE_PEPPER: 'test-only-backup-code-pepper',
   } as WorkerEnv;
 }

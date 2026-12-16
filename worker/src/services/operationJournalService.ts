@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { VerifiedSession, WorkerEnv } from '../types';
 import {
   DRIVE_FOLDER_MIME,
@@ -370,7 +371,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
   const payloadHash = await computePayloadHash(options.payloadForHash);
 
   // Fast check before waiting on lock for already completed idempotent request or payload-hash mismatch
-  const d1BeforeLock = await readOperationFromD1(env.DB, options.ownerId, options.operationId);
+  const d1BeforeLock = await readOperationFromD1(database(env), options.ownerId, options.operationId);
   if (d1BeforeLock) {
     if (d1BeforeLock.journal.payload_hash !== payloadHash) {
       throw new BuillyTransactionError(
@@ -382,7 +383,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
     if (d1BeforeLock.journal.status === 'completed' && d1BeforeLock.journal.result) {
       let pendingRepair = false;
       try {
-        const rep = await env.DB.prepare(
+        const rep = await database(env).prepare(
           `SELECT repair_id FROM projection_repair_queue WHERE operation_id = ? AND owner_id = ? AND status IN ('pending', 'failed') LIMIT 1`
         )
           .bind(options.operationId, options.ownerId)
@@ -430,7 +431,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
       }
 
       if (!journal) {
-        const d1Existing = await readOperationFromD1(env.DB, options.ownerId, options.operationId);
+        const d1Existing = await readOperationFromD1(database(env), options.ownerId, options.operationId);
         if (d1Existing) {
           journal = d1Existing.journal;
           driveJournalFileId = d1Existing.driveJournalFileId;
@@ -484,7 +485,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
       journal.fencing_token = lock.fencingToken;
       journal.updated_at = new Date().toISOString();
 
-      await mirrorOperationToD1(env.DB, journal, driveJournalFileId, lock.expiresAt);
+      await mirrorOperationToD1(database(env), journal, driveJournalFileId, lock.expiresAt);
       if (operationsFolderId) {
         driveJournalFileId = await writeDriveOperationJournal(
           options.accessToken,
@@ -512,7 +513,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
 
       const flushJournal = async () => {
         journal!.updated_at = new Date().toISOString();
-        await mirrorOperationToD1(env.DB, journal!, driveJournalFileId, lock.expiresAt);
+        await mirrorOperationToD1(database(env), journal!, driveJournalFileId, lock.expiresAt);
         if (operationsFolderId) {
           driveJournalFileId = await writeDriveOperationJournal(
             options.accessToken,
@@ -601,7 +602,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
       try {
         await options.updateProjection(result, ctx);
         try {
-          await env.DB.prepare(
+          await database(env).prepare(
             `INSERT OR IGNORE INTO console_operation_idempotency (operation_key, owner_id, operation_type, payload_hash, result_json, created_at)
              VALUES (?, ?, ?, ?, ?, ?)`
           )
@@ -619,7 +620,7 @@ export async function runSagaWithJournal<TResult extends Record<string, unknown>
         }
       } catch (d1Err) {
         projectionStatus = 'PROJECTION_REPAIR_PENDING';
-        await enqueueProjectionRepairOnFailure(env.DB, {
+        await enqueueProjectionRepairOnFailure(database(env), {
           ownerId: options.ownerId,
           resourceType: options.repairResourceType,
           resourceId: options.repairResourceId,

@@ -50,4 +50,5 @@ GOOGLE_OAUTH_REDIRECT_URI = "https://builly.indyshares.com/api/auth/google/callb
 # - GOOGLE_OAUTH_CLIENT_ID
 # - GOOGLE_OAUTH_CLIENT_SECRET
 # - TOKEN_ENCRYPTION_KEY   (base64 32-byte key for AES-256-GCM)
+# - SUPABASE_SECRET_KEY    (or SUPABASE_SERVICE_ROLE_KEY, required by the Supabase DB adapter)
 # Legacy third-party auth variables are retired; do not reintroduce them.

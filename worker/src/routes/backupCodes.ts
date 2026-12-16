@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import { WorkerEnv } from '../types';
 
@@ -87,7 +88,7 @@ async function allowResetAttempt(request: Request, env: WorkerEnv): Promise<bool
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const subjectHash = await hmac(`recovery-ip:${ip}`, env);
   const windowStart = Math.floor(Date.now() / (RESET_WINDOW_SECONDS * 1000)) * RESET_WINDOW_SECONDS;
-  const result = await env.DB.prepare(
+  const result = await database(env).prepare(
     `INSERT INTO backup_code_rate_limits (subject_hash, window_start, attempts, updated_at)
      VALUES (?, ?, 1, ?)
      ON CONFLICT(subject_hash) DO UPDATE SET

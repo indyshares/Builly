@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { VerifiedSession, WorkerEnv } from '../types';
 import {
   findBuillyRootCandidates,
@@ -65,7 +66,7 @@ export async function processProjectionRepairQueue(
   env: WorkerEnv,
   session: VerifiedSession
 ): Promise<{ processed: number; completed: number; failed: number }> {
-  const pending = await listPendingProjectionRepairs(env.DB, session.ownerId);
+  const pending = await listPendingProjectionRepairs(database(env), session.ownerId);
   if (pending.length === 0) {
     return { processed: 0, completed: 0, failed: 0 };
   }
@@ -76,7 +77,7 @@ export async function processProjectionRepairQueue(
   const nowIso = new Date().toISOString();
   let completed = 0;
   for (const item of pending) {
-    await env.DB.prepare(
+    await database(env).prepare(
       `UPDATE projection_repair_queue
        SET status = 'completed', attempts = attempts + 1, last_error = '', updated_at = ?
        WHERE repair_id = ? AND owner_id = ?`
@@ -198,15 +199,15 @@ export async function rebuildD1FromDrive(
 
   const nowIso = new Date().toISOString();
   const statements: D1PreparedStatement[] = [
-    env.DB.prepare(`PRAGMA foreign_keys = ON`),
-    env.DB.prepare(`DELETE FROM organizations WHERE owner_id = ?`).bind(session.ownerId),
-    env.DB.prepare(`DELETE FROM site_registry WHERE owner_id = ?`).bind(session.ownerId),
-    env.DB.prepare(`DELETE FROM workspace_resources WHERE owner_id = ?`).bind(session.ownerId),
+    database(env).prepare(`PRAGMA foreign_keys = ON`),
+    database(env).prepare(`DELETE FROM organizations WHERE owner_id = ?`).bind(session.ownerId),
+    database(env).prepare(`DELETE FROM site_registry WHERE owner_id = ?`).bind(session.ownerId),
+    database(env).prepare(`DELETE FROM workspace_resources WHERE owner_id = ?`).bind(session.ownerId),
   ];
 
   // Record root/system workspace resource projections
   statements.push(
-    env.DB.prepare(
+    database(env).prepare(
       `INSERT INTO workspace_resources (
          resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
          drive_file_id, spreadsheet_id, parent_folder_id, title, status,
@@ -259,7 +260,7 @@ export async function rebuildD1FromDrive(
     organizationsRebuilt += 1;
 
     statements.push(
-      env.DB.prepare(
+      database(env).prepare(
         `INSERT INTO organizations (
            org_id, owner_id, name, org_slug, drive_folder_id, status,
            canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -282,7 +283,7 @@ export async function rebuildD1FromDrive(
     );
 
     statements.push(
-      env.DB.prepare(
+      database(env).prepare(
         `INSERT INTO organization_members (member_id, org_id, user_id, email, role, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, 'owner', 'active', ?, ?)`
       ).bind(
@@ -336,7 +337,7 @@ export async function rebuildD1FromDrive(
       projectsRebuilt += 1;
 
       statements.push(
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT INTO projects (
              project_id, org_id, owner_id, name, project_slug, description, drive_folder_id, status,
              canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -381,7 +382,7 @@ export async function rebuildD1FromDrive(
 
       for (const [modKey, modState] of modEntries) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT INTO project_modules (id, project_id, module_key, enabled, config_json, updated_at)
              VALUES (?, ?, ?, ?, '{}', ?)`
           ).bind(
@@ -414,7 +415,7 @@ export async function rebuildD1FromDrive(
 
           sitesRebuilt += 1;
           statements.push(
-            env.DB.prepare(
+            database(env).prepare(
               `INSERT INTO sites (
                  site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
                  status, active_publish_version, active_build_id, drive_config_folder_id,
@@ -474,7 +475,7 @@ export async function rebuildD1FromDrive(
                 publishedArtifactsRebuilt += 1;
 
                 statements.push(
-                  env.DB.prepare(
+                  database(env).prepare(
                     `INSERT INTO public_runtime_artifacts (
                        site_id, publish_version, build_id, integrity_hash, snapshot_json, drive_file_id, indexed_at
                      ) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -497,7 +498,7 @@ export async function rebuildD1FromDrive(
             }
 
             statements.push(
-              env.DB.prepare(
+              database(env).prepare(
                 `INSERT INTO site_registry (
                    site_id, site_slug, custom_domain, owner_id, org_id, project_id, site_name,
                    status, active_publish_version, active_build_id,
@@ -538,7 +539,7 @@ export async function rebuildD1FromDrive(
       if (r.status === 'deleted') continue;
       resourcesRebuilt += 1;
       statements.push(
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT OR REPLACE INTO workspace_resources (
              resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
              drive_file_id, spreadsheet_id, parent_folder_id, title, status,
@@ -566,7 +567,7 @@ export async function rebuildD1FromDrive(
     }
   }
 
-  await env.DB.batch(statements);
+  await database(env).batch(statements);
 
   return {
     ok: true,
@@ -634,7 +635,7 @@ export async function recoverOperationFromDrive(
     );
   }
 
-  const d1Existing = await readOperationFromD1(env.DB, session.ownerId, cleanOpId);
+  const d1Existing = await readOperationFromD1(database(env), session.ownerId, cleanOpId);
   const scopeKey = d1Existing?.journal.scope_key || `account:${session.ownerId}`;
 
   return withMutationLock(
@@ -715,7 +716,7 @@ export async function recoverOperationFromDrive(
           reconciledJournal,
           journalFileId || undefined
         ).catch(() => journalFileId);
-        await mirrorOperationToD1(env.DB, reconciledJournal, journalFileId, lock.expiresAt);
+        await mirrorOperationToD1(database(env), reconciledJournal, journalFileId, lock.expiresAt);
 
         throw new BuillyTransactionError(
           'NEEDS_RECONCILIATION',
@@ -801,14 +802,14 @@ export async function recoverOperationFromDrive(
         journal,
         journalFileId || undefined
       );
-      await mirrorOperationToD1(env.DB, journal, journalFileId, lock.expiresAt);
+      await mirrorOperationToD1(database(env), journal, journalFileId, lock.expiresAt);
 
       // Rebuild D1 projections and clear any pending repair queue items for this operation
       const rebuildSummary = await rebuildD1FromDrive(env, session, {
         selectedRootFolderId: boot.rootFolderId,
       });
 
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE projection_repair_queue
          SET status = 'completed', last_error = '', updated_at = ?
          WHERE operation_id = ? AND owner_id = ?`

@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { VerifiedSession, WorkerEnv } from '../types';
 import {
   DRIVE_FOLDER_MIME,
@@ -376,7 +377,7 @@ export async function requireProjectAccess(
 export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSession) {
   const googleWorkspace = await getSafeWorkspaceStatus(env, session.ownerId);
 
-  const orgRows = await env.DB.prepare(
+  const orgRows = await database(env).prepare(
     `SELECT o.*, m.role AS role
      FROM organizations o
      INNER JOIN organization_members m ON m.org_id = o.org_id
@@ -396,21 +397,21 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
 
   if (orgIds.length > 0) {
     const placeholders = orgIds.map(() => '?').join(',');
-    const projRes = await env.DB.prepare(
+    const projRes = await database(env).prepare(
       `SELECT * FROM projects WHERE org_id IN (${placeholders}) ORDER BY created_at ASC`
     )
       .bind(...orgIds)
       .all<ProjectRecord>();
     projects = projRes.results || [];
 
-    const sitesRes = await env.DB.prepare(
+    const sitesRes = await database(env).prepare(
       `SELECT * FROM sites WHERE org_id IN (${placeholders}) ORDER BY created_at ASC`
     )
       .bind(...orgIds)
       .all<SiteRecord>();
     sites = sitesRes.results || [];
 
-    const resRows = await env.DB.prepare(
+    const resRows = await database(env).prepare(
       `SELECT * FROM workspace_resources WHERE org_id IN (${placeholders}) ORDER BY created_at ASC`
     )
       .bind(...orgIds)
@@ -419,7 +420,7 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
 
     if (projects.length > 0) {
       const pPlaceholders = projects.map(() => '?').join(',');
-      const modRows = await env.DB.prepare(
+      const modRows = await database(env).prepare(
         `SELECT * FROM project_modules WHERE project_id IN (${pPlaceholders})`
       )
         .bind(...projects.map((p) => p.project_id))
@@ -428,7 +429,7 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
     }
   }
 
-  const unattachedReg = await env.DB.prepare(
+  const unattachedReg = await database(env).prepare(
     `SELECT * FROM site_registry
      WHERE owner_id = ? AND (project_id IS NULL OR project_id = '')
      ORDER BY updated_at DESC`
@@ -436,8 +437,8 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
     .bind(session.ownerId)
     .all<SiteRegistryRecord>();
 
-  const pendingRepairs = await listPendingProjectionRepairs(env.DB, session.ownerId);
-  const recentOps = await listAccountOperationsFromD1(env.DB, session.ownerId, 20);
+  const pendingRepairs = await listPendingProjectionRepairs(database(env), session.ownerId);
+  const recentOps = await listAccountOperationsFromD1(database(env), session.ownerId, 20);
   const needsReconciliationOps = recentOps.filter((o) => o.status === 'needs_reconciliation');
 
   const unattachedLegacySites = (unattachedReg.results || []).map((s) => ({
@@ -480,7 +481,7 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
     }
 
     if (driveReachable) {
-      const synced = await writeManagementCache(env.DB, {
+      const synced = await writeManagementCache(database(env), {
         ownerId: session.ownerId,
         resourceType: 'console_bootstrap',
         resourceId: 'default',
@@ -515,7 +516,7 @@ export async function getConsoleBootstrap(env: WorkerEnv, session: VerifiedSessi
     sites: SiteRecord[];
     resources: WorkspaceResourceRecord[];
     unattachedLegacySites: typeof unattachedLegacySites;
-  }>(env.DB, {
+  }>(database(env), {
     ownerId: session.ownerId,
     resourceType: 'console_bootstrap',
     resourceId: 'default',
@@ -567,7 +568,7 @@ export async function inspectOnboardingState(
   session: VerifiedSession,
   localContext?: OnboardingLocalContext | null
 ): Promise<OnboardingInspectionResult> {
-  const existingOrgCountRow = await env.DB.prepare(
+  const existingOrgCountRow = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM organization_members WHERE user_id = ? AND status = 'active'`
   )
     .bind(session.ownerId)
@@ -576,7 +577,7 @@ export async function inspectOnboardingState(
 
   const googleStatus = await getSafeWorkspaceStatus(env, session.ownerId);
 
-  const unattachedReg = await env.DB.prepare(
+  const unattachedReg = await database(env).prepare(
     `SELECT * FROM site_registry
      WHERE owner_id = ? AND (project_id IS NULL OR project_id = '')
      ORDER BY updated_at DESC`
@@ -593,12 +594,12 @@ export async function inspectOnboardingState(
     hasReservedSlug: !validateSiteSlug(s.site_slug).valid,
   }));
 
-  const datasetCntRow = await env.DB.prepare(
+  const datasetCntRow = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM site_dataset_resources WHERE owner_id = ?`
   )
     .bind(session.ownerId)
     .first<{ cnt: number }>();
-  const formDestCntRow = await env.DB.prepare(
+  const formDestCntRow = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM site_form_destinations WHERE owner_id = ?`
   )
     .bind(session.ownerId)
@@ -823,7 +824,7 @@ export async function completeOnboarding(
   const attachSiteIds = Array.from(new Set(input.attachSiteIds || [])).filter(Boolean);
   const verifiedRegistrySites: SiteRegistryRecord[] = [];
   for (const sid of attachSiteIds) {
-    const regRow = await env.DB.prepare(
+    const regRow = await database(env).prepare(
       `SELECT * FROM site_registry WHERE site_id = ? AND owner_id = ? LIMIT 1`
     )
       .bind(sid, session.ownerId)
@@ -850,12 +851,12 @@ export async function completeOnboarding(
     }
     const alreadyAttached = verifiedRegistrySites.some((s) => s.site_slug === check.normalized);
     if (!alreadyAttached) {
-      const conflictInSites = await env.DB.prepare(
+      const conflictInSites = await database(env).prepare(
         `SELECT site_id, owner_id FROM sites WHERE site_slug = ? LIMIT 1`
       )
         .bind(check.normalized)
         .first<{ site_id: string; owner_id: string }>();
-      const conflictInReg = await env.DB.prepare(
+      const conflictInReg = await database(env).prepare(
         `SELECT site_id, owner_id FROM site_registry WHERE site_slug = ? LIMIT 1`
       )
         .bind(check.normalized)
@@ -885,8 +886,8 @@ export async function completeOnboarding(
   const orgId = makeId('org');
   const memberId = makeId('mem');
   const projectId = makeId('prj');
-  const orgSlug = await ensureUniqueOrgSlug(env.DB, session.ownerId, orgName);
-  const projectSlug = await ensureUniqueProjectSlug(env.DB, orgId, projectName);
+  const orgSlug = await ensureUniqueOrgSlug(database(env), session.ownerId, orgName);
+  const projectSlug = await ensureUniqueProjectSlug(database(env), orgId, projectName);
   const selectedModules = Array.from(
     new Set<ProjectModuleKey>(
       input.enabledModules && input.enabledModules.length > 0
@@ -1564,8 +1565,8 @@ export async function completeOnboarding(
     },
     async updateProjection() {
       const statements: D1PreparedStatement[] = [
-        env.DB.prepare(`PRAGMA foreign_keys = ON`),
-        env.DB.prepare(
+        database(env).prepare(`PRAGMA foreign_keys = ON`),
+        database(env).prepare(
           `INSERT INTO organizations (
              org_id, owner_id, name, org_slug, drive_folder_id, status,
              canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -1583,11 +1584,11 @@ export async function completeOnboarding(
           nowIso,
           nowIso
         ),
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT INTO organization_members (member_id, org_id, user_id, email, role, status, created_at, updated_at)
            VALUES (?, ?, ?, ?, 'owner', 'active', ?, ?)`
         ).bind(memberId, orgId, session.ownerId, session.email || '', nowIso, nowIso),
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT INTO projects (
              project_id, org_id, owner_id, name, project_slug, description, drive_folder_id, status,
              canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -1611,7 +1612,7 @@ export async function completeOnboarding(
 
       for (const modKey of ALL_PROJECT_MODULES) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT INTO project_modules (id, project_id, module_key, enabled, config_json, updated_at)
              VALUES (?, ?, ?, ?, '{}', ?)`
           ).bind(
@@ -1632,7 +1633,7 @@ export async function completeOnboarding(
       ];
       for (const [kind, fId, parentId, title] of folderMappings) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT OR IGNORE INTO workspace_resources (
                resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
                drive_file_id, spreadsheet_id, parent_folder_id, title, status, created_at, updated_at
@@ -1655,7 +1656,7 @@ export async function completeOnboarding(
       ];
       for (const [kind, fId, parentId, title] of projFolders) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT OR IGNORE INTO workspace_resources (
                resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
                drive_file_id, spreadsheet_id, parent_folder_id, title, status, created_at, updated_at
@@ -1678,14 +1679,14 @@ export async function completeOnboarding(
       for (const reg of verifiedRegistrySites) {
         const siteMeta = attachedSiteMetaMap.get(reg.site_id);
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `UPDATE site_registry
              SET org_id = ?, project_id = ?
              WHERE site_id = ? AND owner_id = ? AND (project_id IS NULL OR project_id = '')`
           ).bind(orgId, projectId, reg.site_id, session.ownerId)
         );
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT OR IGNORE INTO sites (
                site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
                status, active_publish_version, active_build_id, drive_config_folder_id,
@@ -1716,7 +1717,7 @@ export async function completeOnboarding(
       if (validatedLocalSite) {
         const siteMeta = attachedSiteMetaMap.get(validatedLocalSite.siteId);
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT OR IGNORE INTO sites (
                site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
                status, active_publish_version, active_build_id, drive_config_folder_id,
@@ -1742,7 +1743,7 @@ export async function completeOnboarding(
 
       if (input.legacySpreadsheetId) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT OR IGNORE INTO workspace_resources (
                resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
                drive_file_id, spreadsheet_id, parent_folder_id, title, status, created_at, updated_at
@@ -1761,7 +1762,7 @@ export async function completeOnboarding(
         );
       }
 
-      await env.DB.batch(statements);
+      await database(env).batch(statements);
     },
   });
 }
@@ -1785,7 +1786,7 @@ export async function createOrganization(
   }
 
   // Server-side 10-organization limit (active + archived both count!)
-  const orgCountRow = await env.DB.prepare(
+  const orgCountRow = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM organizations WHERE owner_id = ? AND status IN ('active', 'archived')`
   )
     .bind(session.ownerId)
@@ -1800,7 +1801,7 @@ export async function createOrganization(
 
   const orgId = makeId('org');
   const memberId = makeId('mem');
-  const orgSlug = await ensureUniqueOrgSlug(env.DB, session.ownerId, name);
+  const orgSlug = await ensureUniqueOrgSlug(database(env), session.ownerId, name);
   const nowIso = new Date().toISOString();
 
   let bootRef!: Awaited<ReturnType<typeof bootstrapAccountDrive>>;
@@ -2079,9 +2080,9 @@ export async function createOrganization(
       };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(`PRAGMA foreign_keys = ON`),
-        env.DB.prepare(
+      await database(env).batch([
+        database(env).prepare(`PRAGMA foreign_keys = ON`),
+        database(env).prepare(
           `INSERT INTO organizations (
              org_id, owner_id, name, org_slug, drive_folder_id, status,
              canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -2099,18 +2100,18 @@ export async function createOrganization(
           nowIso,
           nowIso
         ),
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT INTO organization_members (member_id, org_id, user_id, email, role, status, created_at, updated_at)
            VALUES (?, ?, ?, ?, 'owner', 'active', ?, ?)`
         ).bind(memberId, orgId, session.ownerId, session.email || '', nowIso, nowIso),
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT OR IGNORE INTO workspace_resources (
              resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
              drive_file_id, spreadsheet_id, parent_folder_id, title, status,
              canonical_revision, last_operation_id, created_at, updated_at
            ) VALUES (?, ?, ?, NULL, NULL, 'builly_root', 'default', ?, '', 'root', 'Builly', 'active', 1, ?, ?, ?)`
         ).bind(makeId('wres'), session.ownerId, orgId, bootRef.rootFolderId, operationId, nowIso, nowIso),
-        env.DB.prepare(
+        database(env).prepare(
           `INSERT OR IGNORE INTO workspace_resources (
              resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
              drive_file_id, spreadsheet_id, parent_folder_id, title, status,
@@ -2138,7 +2139,7 @@ export async function updateOrganization(
   orgId: string,
   input: { name?: string; expectedRevision?: number; operationId?: string }
 ) {
-  const { org } = await requireOrgMembership(env.DB, orgId, session.ownerId, ['owner', 'admin'], {
+  const { org } = await requireOrgMembership(database(env), orgId, session.ownerId, ['owner', 'admin'], {
     allowArchived: true,
   });
   const operationId = input.operationId?.trim() || generateOperationId('op_org_upd');
@@ -2287,7 +2288,7 @@ export async function updateOrganization(
       };
     },
     async updateProjection() {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE organizations
          SET name = ?, canonical_revision = ?, projected_at = ?, projection_status = 'synced',
              last_operation_id = ?, drive_manifest_file_id = ?, updated_at = ?
@@ -2305,7 +2306,7 @@ export async function archiveOrganization(
   orgId: string,
   options?: { expectedRevision?: number; operationId?: string }
 ) {
-  const { org } = await requireOrgMembership(env.DB, orgId, session.ownerId, ['owner'], {
+  const { org } = await requireOrgMembership(database(env), orgId, session.ownerId, ['owner'], {
     allowArchived: true,
   });
   const operationId = options?.operationId?.trim() || generateOperationId('op_org_arch');
@@ -2410,7 +2411,7 @@ export async function archiveOrganization(
       };
     },
     async updateProjection() {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE organizations
          SET status = 'archived', canonical_revision = ?, last_operation_id = ?, updated_at = ?
          WHERE org_id = ?`
@@ -2434,7 +2435,7 @@ export async function deleteOrganization(
       'CONFIRMATION_REQUIRED'
     );
   }
-  const { org } = await requireOrgMembership(env.DB, orgId, session.ownerId, ['owner'], {
+  const { org } = await requireOrgMembership(database(env), orgId, session.ownerId, ['owner'], {
     allowArchived: true,
   });
   if (org.status !== 'archived') {
@@ -2445,7 +2446,7 @@ export async function deleteOrganization(
     );
   }
 
-  const remainingProjects = await env.DB.prepare(
+  const remainingProjects = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ?`
   )
     .bind(orgId)
@@ -2551,9 +2552,9 @@ export async function deleteOrganization(
       return { ok: true, deletedOrgId: orgId };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(`DELETE FROM workspace_resources WHERE org_id = ?`).bind(orgId),
-        env.DB.prepare(`DELETE FROM organizations WHERE org_id = ? AND owner_id = ?`).bind(
+      await database(env).batch([
+        database(env).prepare(`DELETE FROM workspace_resources WHERE org_id = ?`).bind(orgId),
+        database(env).prepare(`DELETE FROM organizations WHERE org_id = ? AND owner_id = ?`).bind(
           orgId,
           org.owner_id
         ),
@@ -2576,7 +2577,7 @@ export async function createProject(
 ) {
   const operationId =
     (input.operationId || input.operationKey || '').trim() || generateOperationId('op_prj');
-  const { org } = await requireOrgMembership(env.DB, orgId, session.ownerId, ['owner', 'admin', 'editor']);
+  const { org } = await requireOrgMembership(database(env), orgId, session.ownerId, ['owner', 'admin', 'editor']);
   const accessToken = await requireGoogleWriteAccess(env, org.owner_id || session.ownerId, operationId);
 
   const name = (input.name || '').trim();
@@ -2589,7 +2590,7 @@ export async function createProject(
   }
 
   // Server-side 10-project limit (active + archived both count!)
-  const projectCountRow = await env.DB.prepare(
+  const projectCountRow = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM projects WHERE org_id = ? AND status IN ('active', 'archived')`
   )
     .bind(orgId)
@@ -2603,7 +2604,7 @@ export async function createProject(
   }
 
   const projectId = makeId('prj');
-  const projectSlug = await ensureUniqueProjectSlug(env.DB, orgId, name);
+  const projectSlug = await ensureUniqueProjectSlug(database(env), orgId, name);
   const nowIso = new Date().toISOString();
   const description = (input.description || '').trim();
   const enabledList = Array.from(
@@ -3087,8 +3088,8 @@ export async function createProject(
     },
     async updateProjection() {
       const statements: D1PreparedStatement[] = [
-        env.DB.prepare(`PRAGMA foreign_keys = ON`),
-        env.DB.prepare(
+        database(env).prepare(`PRAGMA foreign_keys = ON`),
+        database(env).prepare(
           `INSERT INTO projects (
              project_id, org_id, owner_id, name, project_slug, description, drive_folder_id, status,
              canonical_revision, projected_at, projection_status, last_operation_id, drive_manifest_file_id,
@@ -3109,7 +3110,7 @@ export async function createProject(
           nowIso
         ),
         ...modules.map((m) =>
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT INTO project_modules (id, project_id, module_key, enabled, config_json, updated_at)
              VALUES (?, ?, ?, ?, '{}', ?)`
           ).bind(m.id, projectId, m.module_key, m.enabled, nowIso)
@@ -3130,7 +3131,7 @@ export async function createProject(
       ];
       for (const [kind, fId, parentId, title] of folderRows) {
         statements.push(
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT INTO workspace_resources (
                resource_id, owner_id, org_id, project_id, site_id, resource_kind, resource_key,
                drive_file_id, spreadsheet_id, parent_folder_id, title, status, created_at, updated_at
@@ -3143,7 +3144,7 @@ export async function createProject(
         );
       }
 
-      await env.DB.batch(statements);
+      await database(env).batch(statements);
     },
   });
 }
@@ -3155,7 +3156,7 @@ export async function updateProject(
   input: { name?: string; description?: string; expectedRevision?: number; operationId?: string }
 ) {
   const { project } = await requireProjectAccess(
-    env.DB,
+    database(env),
     projectId,
     session.ownerId,
     ['owner', 'admin', 'editor'],
@@ -3268,7 +3269,7 @@ export async function updateProject(
       };
     },
     async updateProjection() {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE projects
          SET name = ?, description = ?, canonical_revision = ?, projected_at = ?, projection_status = 'synced',
              last_operation_id = ?, drive_manifest_file_id = ?, updated_at = ?
@@ -3286,7 +3287,7 @@ export async function archiveProject(
   projectId: string,
   options?: { expectedRevision?: number; operationId?: string }
 ) {
-  const { project } = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin'], {
+  const { project } = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin'], {
     allowArchived: true,
   });
   const operationId = options?.operationId?.trim() || generateOperationId('op_prj_arch');
@@ -3368,7 +3369,7 @@ export async function archiveProject(
       };
     },
     async updateProjection() {
-      await env.DB.prepare(
+      await database(env).prepare(
         `UPDATE projects SET status = 'archived', canonical_revision = ?, last_operation_id = ?, updated_at = ? WHERE project_id = ?`
       )
         .bind(nextRevision, operationId, nowIso, projectId)
@@ -3390,7 +3391,7 @@ export async function deleteProject(
       'CONFIRMATION_REQUIRED'
     );
   }
-  const { project } = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin'], {
+  const { project } = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin'], {
     allowArchived: true,
   });
   if (project.status !== 'archived') {
@@ -3400,7 +3401,7 @@ export async function deleteProject(
       'ARCHIVE_REQUIRED_BEFORE_DELETE'
     );
   }
-  const pubSites = await env.DB.prepare(
+  const pubSites = await database(env).prepare(
     `SELECT COUNT(*) AS cnt FROM site_registry WHERE project_id = ? AND status = 'published'`
   )
     .bind(projectId)
@@ -3434,7 +3435,7 @@ export async function deleteProject(
           const boot = await bootstrapAccountDrive(env, ctx.accessToken, project.owner_id, { operationId });
           ctx.setOperationsFolderId(boot.operationsFolderId);
 
-          const orgRow = await env.DB.prepare(`SELECT drive_folder_id FROM organizations WHERE org_id = ?`)
+          const orgRow = await database(env).prepare(`SELECT drive_folder_id FROM organizations WHERE org_id = ?`)
             .bind(project.org_id)
             .first<{ drive_folder_id: string }>();
 
@@ -3506,10 +3507,10 @@ export async function deleteProject(
       return { ok: true, deletedProjectId: projectId };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(`DELETE FROM workspace_resources WHERE project_id = ?`).bind(projectId),
-        env.DB.prepare(`DELETE FROM site_registry WHERE project_id = ?`).bind(projectId),
-        env.DB.prepare(`DELETE FROM projects WHERE project_id = ?`).bind(projectId),
+      await database(env).batch([
+        database(env).prepare(`DELETE FROM workspace_resources WHERE project_id = ?`).bind(projectId),
+        database(env).prepare(`DELETE FROM site_registry WHERE project_id = ?`).bind(projectId),
+        database(env).prepare(`DELETE FROM projects WHERE project_id = ?`).bind(projectId),
       ]);
     },
   });
@@ -3522,7 +3523,7 @@ export async function updateProjectModules(
   modules: Array<{ moduleKey: ProjectModuleKey; enabled: boolean }>,
   options?: { expectedRevision?: number; operationId?: string }
 ) {
-  const { project } = await requireProjectAccess(env.DB, projectId, session.ownerId, ['owner', 'admin']);
+  const { project } = await requireProjectAccess(database(env), projectId, session.ownerId, ['owner', 'admin']);
   const validMods = modules.filter((m) => ALL_PROJECT_MODULES.includes(m.moduleKey));
   if (validMods.length === 0) {
     throw new HierarchyServiceError('No valid modules specified.', 400, 'INVALID_MODULES');
@@ -3634,10 +3635,10 @@ export async function updateProjectModules(
       return { ok: true, revision: nextRevision };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(`PRAGMA foreign_keys = ON`),
+      await database(env).batch([
+        database(env).prepare(`PRAGMA foreign_keys = ON`),
         ...validMods.map((m) =>
-          env.DB.prepare(
+          database(env).prepare(
             `INSERT INTO project_modules (id, project_id, module_key, enabled, config_json, updated_at)
              VALUES (?, ?, ?, ?, '{}', ?)
              ON CONFLICT(project_id, module_key) DO UPDATE SET
@@ -3646,7 +3647,7 @@ export async function updateProjectModules(
           ).bind(`mod_${projectId}_${m.moduleKey}`, projectId, m.moduleKey, m.enabled ? 1 : 0, nowIso)
         ),
       ]);
-      const rows = await env.DB.prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
+      const rows = await database(env).prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
         .bind(projectId)
         .all<ProjectModuleRecord>();
       updatedModuleRows = rows.results || [];
@@ -3654,7 +3655,7 @@ export async function updateProjectModules(
   });
 
   if (updatedModuleRows.length === 0) {
-    const rows = await env.DB.prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
+    const rows = await database(env).prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
       .bind(projectId)
       .all<ProjectModuleRecord>();
     updatedModuleRows = rows.results || [];
@@ -3671,7 +3672,7 @@ export async function createSiteInProject(
 ) {
   const operationId =
     (input.operationId || input.operationKey || '').trim() || generateOperationId('op_site');
-  const { project } = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+  const { project } = await requireProjectAccess(database(env), projectId, session.ownerId, [
     'owner',
     'admin',
     'editor',
@@ -3680,7 +3681,7 @@ export async function createSiteInProject(
   const accessToken = await requireGoogleWriteAccess(env, project.owner_id || session.ownerId, operationId);
 
   // Verify Website / Publishing capability is enabled on this Project
-  const modRows = await env.DB.prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
+  const modRows = await database(env).prepare(`SELECT * FROM project_modules WHERE project_id = ?`)
     .bind(projectId)
     .all<ProjectModuleRecord>();
   const pubMod = (modRows.results || []).find((m) => m.module_key === 'publishing');
@@ -3706,10 +3707,10 @@ export async function createSiteInProject(
     throw new HierarchyServiceError('Site name is required (1–80 chars).', 400, 'INVALID_SITE_NAME');
   }
 
-  const existingSite = await env.DB.prepare(`SELECT site_id FROM sites WHERE site_slug = ? LIMIT 1`)
+  const existingSite = await database(env).prepare(`SELECT site_id FROM sites WHERE site_slug = ? LIMIT 1`)
     .bind(slugCheck.normalized)
     .first<{ site_id: string }>();
-  const existingReg = await env.DB.prepare(
+  const existingReg = await database(env).prepare(
     `SELECT site_id FROM site_registry WHERE site_slug = ? LIMIT 1`
   )
     .bind(slugCheck.normalized)
@@ -3911,9 +3912,9 @@ export async function createSiteInProject(
       return { ok: true, site };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(`PRAGMA foreign_keys = ON`),
-        env.DB.prepare(
+      await database(env).batch([
+        database(env).prepare(`PRAGMA foreign_keys = ON`),
+        database(env).prepare(
           `INSERT INTO sites (
              site_id, project_id, org_id, owner_id, site_slug, site_name, custom_domain,
              status, active_publish_version, active_build_id, drive_config_folder_id,
@@ -3945,7 +3946,7 @@ export async function updateSiteInProject(
   siteId: string,
   input: { siteName?: string; siteSlug?: string; expectedRevision?: number; operationId?: string }
 ) {
-  const row = await env.DB.prepare(
+  const row = await database(env).prepare(
     `SELECT s.*, m.role AS member_role
      FROM sites s
      INNER JOIN organization_members m ON m.org_id = s.org_id
@@ -3975,12 +3976,12 @@ export async function updateSiteInProject(
         slugCheck.code || 'RESERVED_SITE_SLUG'
       );
     }
-    const dupSite = await env.DB.prepare(
+    const dupSite = await database(env).prepare(
       `SELECT site_id FROM sites WHERE site_slug = ? AND site_id != ? LIMIT 1`
     )
       .bind(slugCheck.normalized, siteId)
       .first<{ site_id: string }>();
-    const dupReg = await env.DB.prepare(
+    const dupReg = await database(env).prepare(
       `SELECT site_id FROM site_registry WHERE site_slug = ? AND site_id != ? LIMIT 1`
     )
       .bind(slugCheck.normalized, siteId)
@@ -4091,14 +4092,14 @@ export async function updateSiteInProject(
       };
     },
     async updateProjection() {
-      await env.DB.batch([
-        env.DB.prepare(
+      await database(env).batch([
+        database(env).prepare(
           `UPDATE sites
            SET site_name = ?, site_slug = ?, canonical_revision = ?, projected_at = ?, projection_status = 'synced',
                last_operation_id = ?, updated_at = ?
            WHERE site_id = ?`
         ).bind(nextName, nextSlug, nextRevision, nowIso, operationId, nowIso, siteId),
-        env.DB.prepare(
+        database(env).prepare(
           `UPDATE site_registry SET site_name = ?, site_slug = ?, canonical_revision = ?, last_operation_id = ?, updated_at = ? WHERE site_id = ? AND owner_id = ?`
         ).bind(nextName, nextSlug, nextRevision, operationId, nowIso, siteId, row.owner_id),
       ]);

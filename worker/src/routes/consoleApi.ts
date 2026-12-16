@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import {
   handleListProjectDriveFiles,
@@ -120,7 +121,7 @@ export async function handleConsoleApiRequest(
     }
 
     if (pathname === '/api/console/repair-queue' && request.method === 'GET') {
-      const repairs = await listPendingProjectionRepairs(env.DB, session.ownerId);
+      const repairs = await listPendingProjectionRepairs(database(env), session.ownerId);
       return Response.json({ ok: true, repairs });
     }
 
@@ -130,7 +131,7 @@ export async function handleConsoleApiRequest(
     }
 
     if (pathname === '/api/console/operations' && request.method === 'GET') {
-      const operations = await listAccountOperationsFromD1(env.DB, session.ownerId, 40);
+      const operations = await listAccountOperationsFromD1(database(env), session.ownerId, 40);
       return Response.json({ ok: true, operations });
     }
 
@@ -147,7 +148,7 @@ export async function handleConsoleApiRequest(
     const opGetMatch = pathname.match(/^\/api\/console\/operations\/([^/]+)$/);
     if (opGetMatch && request.method === 'GET') {
       const opId = decodeURIComponent(opGetMatch[1]);
-      const record = await readOperationFromD1(env.DB, session.ownerId, opId);
+      const record = await readOperationFromD1(database(env), session.ownerId, opId);
       if (!record) {
         return Response.json(
           { error: `Operation "${opId}" not found.`, code: 'RESOURCE_NOT_FOUND' },

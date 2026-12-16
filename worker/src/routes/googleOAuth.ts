@@ -1,3 +1,4 @@
+import { database } from '../services/supabaseDb';
 import { requireSession } from '../middleware/requireSession';
 import {
   resolveGoogleOAuthCredentials,
@@ -114,7 +115,7 @@ export async function handleGoogleOAuthStart(request: Request, env: WorkerEnv): 
   }
 
   const returnTo = sanitizeInternalPath(body.returnTo);
-  const { rawState, codeChallenge } = await createOAuthStateRecord(env.DB, {
+  const { rawState, codeChallenge } = await createOAuthStateRecord(database(env), {
     ownerId: session.ownerId,
     returnTo,
     frontendOrigin,
@@ -153,7 +154,7 @@ export async function handleGoogleOAuthCallback(
   const code = url.searchParams.get('code') || '';
   const oauthError = url.searchParams.get('error');
 
-  const consumed = await consumeOAuthStateRecord(env.DB, rawState);
+  const consumed = await consumeOAuthStateRecord(database(env), rawState);
   if (!consumed) {
     return Response.json(
       { error: 'Invalid, expired, or already-used OAuth state.', code: 'INVALID_STATE' },

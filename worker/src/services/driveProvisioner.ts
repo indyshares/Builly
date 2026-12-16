@@ -1,3 +1,4 @@
+import { database } from './supabaseDb';
 import { VerifiedSession, WorkerEnv } from '../types';
 import {
   DRIVE_FOLDER_MIME,
@@ -253,13 +254,13 @@ export async function ensureProjectDriveTree(
   options?: { verifyRemote?: boolean; operationId?: string; accessTokenOverride?: string }
 ): Promise<ProjectDriveTreeResult> {
   const operationId = options?.operationId || generateOperationId('op_drv');
-  const { project } = await requireProjectAccess(env.DB, projectId, session.ownerId, [
+  const { project } = await requireProjectAccess(database(env), projectId, session.ownerId, [
     'owner',
     'admin',
     'editor',
   ]);
 
-  const org = await env.DB.prepare(`SELECT * FROM organizations WHERE org_id = ? LIMIT 1`)
+  const org = await database(env).prepare(`SELECT * FROM organizations WHERE org_id = ? LIMIT 1`)
     .bind(project.org_id)
     .first<OrganizationRecord>();
 
@@ -284,7 +285,7 @@ export async function ensureProjectDriveTree(
   let createdFoldersCount = 0;
 
   // 1. Resolve or create Builly root using trusted marker discovery (never pick files[0] on duplicates)
-  const existingRootRow = await env.DB.prepare(
+  const existingRootRow = await database(env).prepare(
     `SELECT drive_file_id FROM workspace_resources
      WHERE owner_id = ? AND resource_kind = 'builly_root' AND resource_key = 'default'
      LIMIT 1`
@@ -331,7 +332,7 @@ export async function ensureProjectDriveTree(
       if (createdRoot.created) createdFoldersCount += 1;
     }
 
-    await upsertWorkspaceResource(env.DB, {
+    await upsertWorkspaceResource(database(env), {
       ownerId: org.owner_id,
       orgId: org.org_id,
       projectId: null,
@@ -344,7 +345,7 @@ export async function ensureProjectDriveTree(
   }
 
   // 2. Resolve or create Organizations/ container under Builly root
-  const existingOrgsContainer = await env.DB.prepare(
+  const existingOrgsContainer = await database(env).prepare(
     `SELECT drive_file_id FROM workspace_resources
      WHERE owner_id = ? AND resource_kind = 'organizations_folder' AND resource_key = 'default'
      LIMIT 1`
@@ -365,7 +366,7 @@ export async function ensureProjectDriveTree(
     },
   });
   if (orgsContainer.created) createdFoldersCount += 1;
-  await upsertWorkspaceResource(env.DB, {
+  await upsertWorkspaceResource(database(env), {
     ownerId: org.owner_id,
     orgId: org.org_id,
     projectId: null,
@@ -378,7 +379,7 @@ export async function ensureProjectDriveTree(
   });
 
   // 3. Resolve or create Organization folder: Organizations/{org_id}
-  const existingOrgRow = await env.DB.prepare(
+  const existingOrgRow = await database(env).prepare(
     `SELECT drive_file_id FROM workspace_resources
      WHERE org_id = ? AND project_id IS NULL AND resource_kind = 'org_root' AND resource_key = 'default'
      LIMIT 1`
@@ -405,7 +406,7 @@ export async function ensureProjectDriveTree(
     });
     orgFolderId = ensuredOrg.folder.id;
     if (ensuredOrg.created) createdFoldersCount += 1;
-    await upsertWorkspaceResource(env.DB, {
+    await upsertWorkspaceResource(database(env), {
       ownerId: org.owner_id,
       orgId: org.org_id,
       projectId: null,
@@ -416,7 +417,7 @@ export async function ensureProjectDriveTree(
       title: org.org_id,
       lastOperationId: operationId,
     });
-    await env.DB.prepare(
+    await database(env).prepare(
       `UPDATE organizations SET drive_folder_id = ?, updated_at = ? WHERE org_id = ?`
     )
       .bind(orgFolderId, new Date().toISOString(), org.org_id)
@@ -439,7 +440,7 @@ export async function ensureProjectDriveTree(
   if (orgProjectsFolder.created) createdFoldersCount += 1;
 
   // 5. Load cached project resources so subsequent calls reuse persisted Drive IDs safely
-  const existingProjResources = await readProjectWorkspaceResources(env.DB, projectId);
+  const existingProjResources = await readProjectWorkspaceResources(database(env), projectId);
   const byKind = new Map<string, WorkspaceResourceRecord>();
   for (const r of existingProjResources) {
     if (r.resource_key === 'default' && r.drive_file_id) {
@@ -492,7 +493,7 @@ export async function ensureProjectDriveTree(
     });
     if (ensured.created) createdFoldersCount += 1;
 
-    await upsertWorkspaceResource(env.DB, {
+    await upsertWorkspaceResource(database(env), {
       ownerId: project.owner_id,
       orgId: project.org_id,
       projectId: project.project_id,
@@ -519,7 +520,7 @@ export async function ensureProjectDriveTree(
         ));
 
   if (!byKind.get('project_root')?.drive_file_id) {
-    await upsertWorkspaceResource(env.DB, {
+    await upsertWorkspaceResource(database(env), {
       ownerId: project.owner_id,
       orgId: project.org_id,
       projectId: project.project_id,
@@ -533,7 +534,7 @@ export async function ensureProjectDriveTree(
   }
 
   if (project.drive_folder_id !== projectFolderId) {
-    await env.DB.prepare(`UPDATE projects SET drive_folder_id = ?, updated_at = ? WHERE project_id = ?`)
+    await database(env).prepare(`UPDATE projects SET drive_folder_id = ?, updated_at = ? WHERE project_id = ?`)
       .bind(projectFolderId, new Date().toISOString(), projectId)
       .run();
   }
@@ -593,7 +594,7 @@ export async function ensureProjectDriveTree(
     `${projectId}:exports`
   );
 
-  const updatedResources = await readProjectWorkspaceResources(env.DB, projectId);
+  const updatedResources = await readProjectWorkspaceResources(database(env), projectId);
 
   return {
     rootFolderId,
