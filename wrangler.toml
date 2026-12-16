@@ -45,10 +45,18 @@ SUPABASE_PUBLISHABLE_KEY = "sb_publishable_uXBkeiHjdkkotMtGnCv8eg_DtojY_a9"
 ALLOWED_FRONTEND_ORIGINS = "https://builly.indyshares.com,https://ais-dev-23qkbpzwvt2s7cbjwggmnu-387986117290.asia-southeast1.run.app"
 GOOGLE_OAUTH_REDIRECT_URI = "https://builly.indyshares.com/api/auth/google/callback"
 
+# Gumroad Checkout products (product ids and checkout URLs for the billing page)
+GUMROAD_PRODUCT_ID_MONTHLY = "REPLACE_ME_MONTHLY"
+GUMROAD_PRODUCT_ID_YEARLY = "REPLACE_ME_YEARLY"
+GUMROAD_MONTHLY_CHECKOUT_URL = "https://indyshares.gumroad.com/l/builly-packages"
+GUMROAD_YEARLY_CHECKOUT_URL = "https://indyshares.gumroad.com/l/builly-packages"
+
 # Required Worker Secrets (set via `npx wrangler secret put <KEY>` or Cloudflare Dashboard — NEVER commit).
 # Supabase URL and publishable key are public runtime vars. OAuth and encryption keys remain secrets.
 # - GOOGLE_OAUTH_CLIENT_ID
 # - GOOGLE_OAUTH_CLIENT_SECRET
 # - TOKEN_ENCRYPTION_KEY   (base64 32-byte key for AES-256-GCM)
 # - SUPABASE_SECRET_KEY    (or SUPABASE_SERVICE_ROLE_KEY, required by the Supabase DB adapter)
+# - GUMROAD_API_TOKEN   (Gumroad API token for https://api.gumroad.com/v2/...)
+# - CRON_SECRET        (protects POST /api/internal/billing/reconcile)
 # Legacy third-party auth variables are retired; do not reintroduce them.
