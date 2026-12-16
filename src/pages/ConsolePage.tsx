@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   Cloud,
+  CreditCard,
   Database,
   ExternalLink,
   FolderKanban,
@@ -814,6 +815,15 @@ export const ConsolePage: React.FC<ConsolePageProps> = ({
           >
             <KeyRound className="w-4 h-4" />
             <span className="hidden sm:inline">Account security</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('/account/billing')}
+            title="Billing"
+            className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#211B2E]/15 text-[#4A435C] hover:text-[#211B2E] hover:bg-[#F7F6FA] inline-flex items-center gap-2 text-xs"
+          >
+            <CreditCard className="w-4 h-4" />
+            <span className="hidden sm:inline">Billing</span>
           </button>
           <button
             type="button"

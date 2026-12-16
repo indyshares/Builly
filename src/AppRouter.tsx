@@ -11,6 +11,7 @@ import { DatabaseSetupPage } from './pages/DatabaseSetupPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import { AccountSecurityPage } from './pages/AccountSecurityPage';
+import { BillingPage } from './pages/BillingPage';
 import { BackupCodeRecoveryPage } from './pages/BackupCodeRecoveryPage';
 import { BuillyLogo } from './components/common/BuillyLogo';
 import { loadActiveProjectContext } from './services/storageService';
@@ -99,7 +100,11 @@ const RouterContent: React.FC = () => {
     if (status !== 'authenticated') {
       return <LoginPage mode="login" returnTo={route.fullPath} onNavigate={navigate} />;
     }
-    return <AccountSecurityPage onNavigate={navigate} />;
+    return route.pathname === '/account/billing' ? (
+      <BillingPage onNavigate={navigate} />
+    ) : (
+      <AccountSecurityPage onNavigate={navigate} />
+    );
   }
 
   if (route.kind === 'console') {

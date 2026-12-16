@@ -140,6 +140,13 @@ export const AccountSecurityPage: React.FC<Props> = ({ onNavigate }) => {
         <div className="text-xs text-[#574F6B] break-all">
           Signed in as {owner?.email || owner?.ownerId}
         </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('/account/billing')}
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#6C2CEB] hover:underline"
+        >
+          <KeyRound className="w-4 h-4" /> Builly Cloud billing &amp; license key
+        </button>
       </section>
     </main>
   );

@@ -2084,6 +2084,37 @@
       "cleanupDoneTitle": "Cutover complete",
       "cleanupDoneDesc": "Archived {{count}} legacy resource pointer(s). Drive backup files and release history remain safely preserved."
     }
+  },
+  "billing": {
+    "back": "Back to Organization Console",
+    "eyebrow": "Billing",
+    "title": "Builly Cloud",
+    "subtitle": "Buy a Builly Cloud package on Gumroad, then paste the license key you receive to activate it here.",
+    "currentPlan": "Current plan",
+    "loading": "Loading billing status…",
+    "statusActive": "Active",
+    "remainingDays_one": "{{count}} day remaining",
+    "remainingDays_other": "{{count}} days remaining",
+    "endsAt": "Ends on {{date}}",
+    "noSubscription": "No Builly Cloud subscription on this account yet.",
+    "expiredTitle": "Your subscription has expired",
+    "expiredNotice": "Your Builly Cloud subscription has 0 days remaining. Please cancel the old subscription on Gumroad and buy a new Builly Cloud subscription, then paste the new license key below.",
+    "monthlyName": "Builly Cloud Monthly",
+    "yearlyName": "Builly Cloud Yearly",
+    "perMonth": " / month",
+    "perYear": " / year",
+    "buyMonthly": "Buy Monthly (THB 59)",
+    "buyYearly": "Buy Yearly (THB 649)",
+    "configMissing": "The Gumroad store is not configured for this page yet. Please contact support.",
+    "manageOnGumroad": "Renewals and cancellation are managed on Gumroad. If your subscription was cancelled there, Builly Cloud access is revoked at the next daily check.",
+    "licenseTitle": "Activate with a license key",
+    "licenseDesc": "After checkout on Gumroad you receive a license key. Paste it here to activate Builly Cloud for this account.",
+    "licenseLabel": "License Key",
+    "licensePlaceholder": "XXXX-XXXX-XXXX-XXXX",
+    "licenseTooShort": "Enter the license key from your Gumroad purchase.",
+    "activateBtn": "Activate",
+    "activatingBtn": "Verifying…",
+    "activatedMsg": "Builly Cloud is now active. Thank you!",
+    "activationFailed": "Could not activate this license key."
   }
 }
-

@@ -85,24 +85,24 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 5. Phase 5 — Frontend
 
-- [ ] Create `src/pages/BillingPage.tsx` (or integrate into AccountSecurityPage).
-- [ ] Fetch `GET /api/billing/products` (via a new API client method following `backupCodeClient.ts` pattern).
-- [ ] Render two buttons: "Builly Cloud Monthly (THB 59)" → `window.location = VITE_GUMROAD_MONTHLY_URL`; "Builly Cloud Yearly (THB 649)" → `window.location = VITE_GUMROAD_YEARLY_URL`.
-- [ ] Form to paste the license key → POST to `/api/billing/license`.
-- [ ] Status display showing remaining days for the owner's subscriptions/entitlements (new endpoint or reuse).
-- [ ] When remaining days = 0, show a notification: "Your subscription has expired. Please cancel it on Gumroad and buy a new subscription."
-- [ ] Add i18n strings to `src/locales/en.json` and `src/locales/th.json`.
+- [x] Create `src/pages/BillingPage.tsx` (or integrate into AccountSecurityPage).
+- [x] Fetch `GET /api/billing/products` (via a new API client method following `backupCodeClient.ts` pattern).
+- [x] Render two buttons: "Builly Cloud Monthly (THB 59)" → `window.location = VITE_GUMROAD_MONTHLY_URL`; "Builly Cloud Yearly (THB 649)" → `window.location = VITE_GUMROAD_YEARLY_URL`.
+- [x] Form to paste the license key → POST to `/api/billing/license`.
+- [x] Status display showing remaining days for the owner's subscriptions/entitlements (new endpoint or reuse).
+- [x] When remaining days = 0, show a notification: "Your subscription has expired. Please cancel it on Gumroad and buy a new subscription."
+- [x] Add i18n strings to `src/locales/en.json` and `src/locales/th.json`.
 
 ## 6. Phase 6 — Tests
 
-- [ ] Worker tests (vitest, mock fetch for Gumroad verify; mock Supabase DB per `supabaseDb.test.ts` conventions):
+- [x] Worker tests (vitest, mock fetch for Gumroad verify; mock Supabase DB per `supabaseDb.test.ts` conventions):
   - products endpoint returns the 2 configured products
   - license submit: success path (verify mock returns valid purchase) → rows inserted (license fingerprint, subscription, entitlement, log)
   - license submit: Gumroad failure → 4xx, no rows
   - reconcile: expired license that is still active in Gumroad → extended by period
   - reconcile: expired license cancelled in Gumroad → revoked immediately
   - reconcile: auth missing/wrong CRON_SECRET → 401
-- [ ] Frontend test for the billing page (optional, follow existing page test patterns).
+- [x] Frontend test for the billing page (optional, follow existing page test patterns).
 
 ## 7. Phase 7 — Config files, i18n, docs
 

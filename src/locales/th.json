@@ -2084,6 +2084,37 @@
       "cleanupDoneTitle": "เสร็จสิ้นการย้ายระบบ",
       "cleanupDoneDesc": "เปลี่ยนสถานะตัวชี้เดิมแล้ว {{count}} รายการ โดยไฟล์สำรองบน Google Drive และประวัติเวอร์ชันยังคงอยู่ครบถ้วน"
     }
+  },
+  "billing": {
+    "back": "กลับไปยังคอนโซลองค์กร",
+    "eyebrow": "การชำระเงิน",
+    "title": "Builly Cloud",
+    "subtitle": "ซื้อแพ็กเกจ Builly Cloud บน Gumroad แล้วนำ License Key ที่ได้รับมาวางที่นี่เพื่อเปิดใช้งาน",
+    "currentPlan": "แพ็กเกจปัจจุบัน",
+    "loading": "กำลังโหลดสถานะการชำระเงิน…",
+    "statusActive": "เปิดใช้งานอยู่",
+    "remainingDays_one": "เหลือ {{count}} วัน",
+    "remainingDays_other": "เหลือ {{count}} วัน",
+    "endsAt": "หมดอายุวันที่ {{date}}",
+    "noSubscription": "บัญชีนี้ยังไม่มีการสมัคร Builly Cloud",
+    "expiredTitle": "แพ็กเกจของคุณหมดอายุแล้ว",
+    "expiredNotice": "แพ็กเกจ Builly Cloud ของคุณเหลือ 0 วัน กรุณายกเลิกการสมัครสมาชิกเดิมบน Gumroad แล้วซื้อแพ็กเกจ Builly Cloud ใหม่ จากนั้นนำ License Key ใหม่มาวางด้านล่าง",
+    "monthlyName": "Builly Cloud รายเดือน",
+    "yearlyName": "Builly Cloud รายปี",
+    "perMonth": " /เดือน",
+    "perYear": " /ปี",
+    "buyMonthly": "ซื้อรายเดือน (฿59)",
+    "buyYearly": "ซื้อรายปี (฿649)",
+    "configMissing": "หน้าร้าน Gumroad ยังไม่ได้ตั้งค่าสำหรับหน้านี้ กรุณาติดต่อฝ่ายสนับสนุน",
+    "manageOnGumroad": "การต่ออายุและการยกเลิกจัดการบน Gumroad โดยตรง หากยกเลิกการสมัครบน Gumroad สิทธิ์ใช้งาน Builly Cloud จะถูกเพิกถอนในการตรวจสอบรายวันรอบถัดไป",
+    "licenseTitle": "เปิดใช้งานด้วย License Key",
+    "licenseDesc": "หลังชำระเงินบน Gumroad คุณจะได้รับ License Key ให้นำมาวางที่นี่เพื่อเปิดใช้งาน Builly Cloud สำหรับบัญชีนี้",
+    "licenseLabel": "License Key",
+    "licensePlaceholder": "XXXX-XXXX-XXXX-XXXX",
+    "licenseTooShort": "กรุณากรอก License Key จากการสั่งซื้อบน Gumroad",
+    "activateBtn": "เปิดใช้งาน",
+    "activatingBtn": "กำลังตรวจสอบ…",
+    "activatedMsg": "เปิดใช้งาน Builly Cloud เรียบร้อย ขอบคุณครับ",
+    "activationFailed": "ไม่สามารถเปิดใช้งาน License Key นี้ได้"
   }
 }
-
