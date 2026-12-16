@@ -38,10 +38,10 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 3. Phase 2 — Worker backend: `GET /api/billing/products`
 
-- [ ] Create `worker/src/routes/billing.ts` with `handleBillingProducts(request, env)`.
-- [ ] Read env: `GUMROAD_PRODUCT_ID_MONTHLY`, `GUMROAD_PRODUCT_ID_YEARLY`, `GUMROAD_MONTHLY_CHECKOUT_URL`, `GUMROAD_YEARLY_CHECKOUT_URL`.
-- [ ] Return `{ products: [{ productCode: 'monthly' | 'yearly', productId, recurrence, checkoutUrl, label, priceCents: 5900|64900, currency: 'THB' }] }`.
-- [ ] Register exact-path route `pathname === '/api/billing/products' && request.method === 'GET'` in `worker/src/index.ts`.
+- [x] Create `worker/src/routes/billing.ts` with `handleBillingProducts(request, env)`.
+- [x] Read env: `GUMROAD_PRODUCT_ID_MONTHLY`, `GUMROAD_PRODUCT_ID_YEARLY`, `GUMROAD_MONTHLY_CHECKOUT_URL`, `GUMROAD_YEARLY_CHECKOUT_URL`.
+- [x] Return `{ products: [{ productCode: 'monthly' | 'yearly', productId, recurrence, checkoutUrl, label, priceCents: 5900|64900, currency: 'THB' }] }`.
+- [x] Register exact-path route `pathname === '/api/billing/products' && request.method === 'GET'` in `worker/src/index.ts`.
 
 ## 4. Phase 3 — Worker backend: `POST /api/billing/license`
 
@@ -111,7 +111,9 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 8. Open items / risks
 
-- ⚠️ `licenses.encrypted_license_key` and `licenses.encryption_iv` are `bytea` in the control plane migration, but `encryptSecret`/`decryptSecret` produce base64 strings. Resolve by adding a follow-up Supabase migration converting those two columns to `text` (base64), OR by writing a Postgres function for license insert/select. This must be done before Phase 3/4.
+- ✅ RESOLVED (2026-12-16): added `supabase/migrations/20261217000000_billing_license_key_text.sql` converting `licenses.encrypted_license_key` and `licenses.encryption_iv` from `bytea` to base64 `text`; applied to the remote Supabase DB (verified via `information_schema`: both columns are now `text`).
+- 📌 Design note: billing tables live in `public.*` with uuid `organization_id`, while the runtime workspace uses `builly.*` text ids. On first license activation the Worker ensures a personal control-plane organization for the signed-in user (owner lookup, else create org + owner membership) before inserting subscription/license/entitlement rows. Additive only; does not touch workspace tables.
+- 📌 Design note: Gumroad verify is sent with `increment_uses_count=false` so daily reconciliation does not consume license uses.
 - Env values must be provided by the owner (product ids, Gumroad API token, CRON_SECRET, checkout URLs).
 - Expiry extension rule interpretation: when re-verifying an expired license, if Gumroad still reports an active (non-cancelled) subscription, extend by one more period; otherwise revoke immediately.
 - The two checkout URLs should be distinct (monthly vs yearly); current `.env` has them identical (likely a placeholder to fix).
