@@ -17,7 +17,9 @@ export function getBillingProducts(env: WorkerEnv): BillingProduct[] {
   const yearlyId = (env.GUMROAD_PRODUCT_ID_YEARLY || '').trim();
   const monthlyUrl = (env.GUMROAD_MONTHLY_CHECKOUT_URL || '').trim();
   const yearlyUrl = (env.GUMROAD_YEARLY_CHECKOUT_URL || '').trim();
-  if (!monthlyId || !yearlyId || !monthlyUrl || !yearlyUrl) return [];
+  // REPLACE_ME_* values are deploy placeholders from wrangler.toml, not real products.
+  const isPlaceholder = (value: string) => !value || value.startsWith('REPLACE_ME');
+  if (isPlaceholder(monthlyId) || isPlaceholder(yearlyId) || !monthlyUrl || !yearlyUrl) return [];
   return [
     {
       productCode: 'monthly',

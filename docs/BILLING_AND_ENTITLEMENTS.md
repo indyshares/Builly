@@ -10,4 +10,4 @@ Target states include inactive, pending_verification, active, past_due, cancella
 
 ## Current status
 
-Gumroad product URL placeholders exist. License activation, verified purchase records, reconciliation, entitlement enforcement, quotas and expired-account export/read-only behavior are not implemented. Initial monthly/yearly price targets are THB 59/649, not unlimited usage.
+Implemented (Dec 2026): product listing (`GET /api/billing/products`), license activation with server-side Gumroad verification and encrypted key storage (`POST /api/billing/license`), status reporting (`GET /api/billing/status`), and daily reconciliation (`POST /api/internal/billing/reconcile`). Prices are fixed server-side: monthly THB 59 / yearly THB 649. Not yet implemented: entitlement enforcement inside managed-cloud operations, quota/usage-counter enforcement, and expired-account export/read-only behavior. See `docs/GUMROAD_INTEGRATION.md` for endpoints and required configuration.

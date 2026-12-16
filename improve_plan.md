@@ -106,10 +106,10 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 7. Phase 7 — Config files, i18n, docs
 
-- [ ] `.env.example`: add GUMROAD_PRODUCT_ID_MONTHLY, GUMROAD_PRODUCT_ID_YEARLY, GUMROAD_API_TOKEN, CRON_SECRET, GUMROAD_MONTHLY_CHECKOUT_URL, GUMROAD_YEARLY_CHECKOUT_URL.
-- [ ] `wrangler.toml` [vars]: same (non-secret ones: product ids, checkout urls; secret ones noted in comments).
-- [ ] i18n keys in `src/locales/en.json` + `src/locales/th.json`.
-- [ ] Update `docs/GUMROAD_INTEGRATION.md`, `docs/BILLING_AND_ENTITLEMENTS.md` status sections.
+- [x] `.env.example`: add GUMROAD_PRODUCT_ID_MONTHLY, GUMROAD_PRODUCT_ID_YEARLY, GUMROAD_API_TOKEN, CRON_SECRET, GUMROAD_MONTHLY_CHECKOUT_URL, GUMROAD_YEARLY_CHECKOUT_URL.
+- [x] `wrangler.toml` [vars]: same (non-secret ones: product ids, checkout urls; secret ones noted in comments).
+- [x] i18n keys in `src/locales/en.json` + `src/locales/th.json`.
+- [x] Update `docs/GUMROAD_INTEGRATION.md`, `docs/BILLING_AND_ENTITLEMENTS.md` status sections.
 
 ## 8. Open items / risks
 

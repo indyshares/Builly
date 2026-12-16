@@ -55,4 +55,13 @@ describe('handleBillingProducts', () => {
     const body = (await response.json()) as any;
     expect(body.code).toBe('BILLING_CONFIG_MISSING');
   });
+
+  it('treats REPLACE_ME placeholder product ids as unconfigured', async () => {
+    const response = await handleBillingProducts(
+      new Request('https://worker.example/api/billing/products', { method: 'GET' }),
+      env({ GUMROAD_PRODUCT_ID_MONTHLY: 'REPLACE_ME_MONTHLY', GUMROAD_PRODUCT_ID_YEARLY: 'REPLACE_ME_YEARLY' })
+    );
+    expect(response.status).toBe(503);
+    expect(((await response.json()) as any).code).toBe('BILLING_CONFIG_MISSING');
+  });
 });
