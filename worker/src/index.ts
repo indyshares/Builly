@@ -33,7 +33,11 @@ import {
   handleBackupCodePasswordReset,
   handleRotateBackupCodes,
 } from './routes/backupCodes';
-import { handleBillingProducts } from './routes/billing';
+import {
+  handleBillingLicenseSubmit,
+  handleBillingProducts,
+  handleBillingStatus,
+} from './routes/billing';
 
 export { WorkspaceLockDO } from './do/WorkspaceLockDO';
 
@@ -95,6 +99,10 @@ export default {
         response = await handleBackupCodePasswordReset(request, env);
       } else if (pathname === '/api/billing/products' && request.method === 'GET') {
         response = await handleBillingProducts(request, env);
+      } else if (pathname === '/api/billing/license' && request.method === 'POST') {
+        response = await handleBillingLicenseSubmit(request, env);
+      } else if (pathname === '/api/billing/status' && request.method === 'GET') {
+        response = await handleBillingStatus(request, env);
       } else if (
         pathname.startsWith('/api/console/data-connections') ||
         pathname.startsWith('/api/data/')

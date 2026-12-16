@@ -45,21 +45,23 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 4. Phase 3 — Worker backend: `POST /api/billing/license`
 
-- [ ] Create `worker/src/services/gumroadBilling.ts` (Gumroad verify call, product config, expiry computation, encrypt/decrypt license keys).
-- [ ] Create `worker/src/routes/billing.ts` with `handleBillingLicenseSubmit(request, env)` (+ helpers in the service module).
-- [ ] Auth: `requireSession`; use `session.ownerId` (owner identity for DB rows).
-- [ ] Body: `{ licenseKey: string }`. If `productId` is absent, try both configured product_ids (verify against each until one succeeds).
-- [ ] Verify: `POST https://api.gumroad.com/v2/licenses/verify` with `Content-Type: application/x-www-form-urlencoded`, params `product_id=<id>&license_key=<key>` (increment_uses_count default true).
-- [ ] On invalid → 4xx/422 with a safe error (do not leak the key).
-- [ ] On valid: recurrence = 'monthly' (period 30 days) or 'yearly' (period 365 days) from the matched product_id; `created_at` = purchase `created_at` if present else now; compute `ends_at = created_at + period`.
-- [ ] Encrypt the license key server-side (AES-GCM via `encryptSecret`) and store only `license_fingerprint` = sha256 hex of the license key for lookup; also store the encrypted key + iv (see ⚠️ in §9).
-- [ ] Insert rows (Supabase via `database(env)`):
+- [x] Create `worker/src/services/gumroadBilling.ts` (Gumroad verify call, product config, expiry computation, encrypt/decrypt license keys).
+- [x] Create `worker/src/routes/billing.ts` with `handleBillingLicenseSubmit(request, env)` (+ helpers in the service module).
+- [x] Auth: `requireSession`; use `session.ownerId` (owner identity for DB rows).
+- [x] Body: `{ licenseKey: string }`. If `productId` is absent, try both configured product_ids (verify against each until one succeeds).
+- [x] Verify: `POST https://api.gumroad.com/v2/licenses/verify` with `Content-Type: application/x-www-form-urlencoded`, params `product_id=<id>&license_key=<key>` (increment_uses_count default true).
+- [x] On invalid → 4xx/422 with a safe error (do not leak the key).
+- [x] On valid: recurrence = 'monthly' (period 30 days) or 'yearly' (period 365 days) from the matched product_id; `created_at` = purchase `created_at` if present else now; compute `ends_at = created_at + period`.
+- [x] Encrypt the license key server-side (AES-GCM via `encryptSecret`) and store only `license_fingerprint` = sha256 hex of the license key for lookup; also store the encrypted key + iv (see ⚠️ in §9).
+- [x] Insert rows (Supabase via `database(env)`):
   - `subscriptions`: provider='gumroad', product_id, recurrence='monthly'|'yearly', status='active', paid_through_at=ends_at, last_verified_at=now.
   - `licenses`: license_fingerprint (unique), encrypted_license_key, encryption_iv, gumroad_sale_id (from purchase.id), recurrence, refunded/chargebacked/disputed from purchase JSON.
   - `license_verification_logs`: outcome='valid', provider='gumroad', license_id, organization_id.
   - `product_entitlements`: product_code = recurrence ('monthly'|'yearly'), status='active', starts_at=created_at, ends_at=paid_through_at.
-- [ ] Response: `{ status: 'active', recurrence, endsAt, remainingDays }`.
-- [ ] Register exact-path route `pathname === '/api/billing/license' && request.method === 'POST'` in `worker/src/index.ts`.
+- [x] Response: `{ status: 'active', recurrence, endsAt, remainingDays }`.
+- [x] Register exact-path route `pathname === '/api/billing/license' && request.method === 'POST'` in `worker/src/index.ts`.
+
+- [x] Add `GET /api/billing/status` (session) returning entitlement status + remainingDays for the billing UI.
 
 ## 4. Phase 4 — `POST /api/internal/billing/reconcile`
 
