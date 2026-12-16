@@ -65,10 +65,10 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 
 ## 4. Phase 4 — `POST /api/internal/billing/reconcile`
 
-- [ ] Create route handler (in `worker/src/routes/billing.ts` or a new `worker/src/routes/billingReconcile.ts`) at `POST /api/internal/billing/reconcile`.
-- [ ] Auth: `Authorization: Bearer <CRON_SECRET>` (constant-time compare; no other auth). 401 otherwise.
-- [ ] Read all subscriptions with status='active' AND ends_at <= now (bounded batch; limit e.g. 100).
-- [ ] For each such license:
+- [x] Create route handler (in `worker/src/routes/billing.ts` or a new `worker/src/routes/billingReconcile.ts`) at `POST /api/internal/billing/reconcile`.
+- [x] Auth: `Authorization: Bearer <CRON_SECRET>` (constant-time compare; no other auth). 401 otherwise.
+- [x] Read all subscriptions with status='active' AND ends_at <= now (bounded batch; limit e.g. 100).
+- [x] For each such license:
   - Decrypt the license key (from `licenses`).
   - Re-verify via Gumroad (`product_id` + `license_key`).
   - If verify fails or the Gumroad purchase indicates the subscription is no longer active (`subscription_cancelled_at` non-null OR `subscription_ended_at` non-null) → revoke immediately:
@@ -79,9 +79,9 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
   - Else (still active: both fields null) → extend one more period:
     - entitlement.ends_at = ends_at + period (monthly +30d, yearly +365d)
     - subscription.paid_through_at = new ends_at; last_verified_at = now
-- [ ] Return a summary JSON: `{ checked, extended, revoked, errors }`.
-- [ ] Bounded batches, overlap protection (skip if a reconcile is already in progress), timeouts (AbortSignal.timeout(8000) pattern).
-- [ ] Register route in `worker/src/index.ts` (regex style, e.g. `pathname === '/api/internal/billing/reconcile'`).
+- [x] Return a summary JSON: `{ checked, extended, revoked, errors }`.
+- [x] Bounded batches, overlap protection (skip if a reconcile is already in progress), timeouts (AbortSignal.timeout(8000) pattern).
+- [x] Register route in `worker/src/index.ts` (regex style, e.g. `pathname === '/api/internal/billing/reconcile'`).
 
 ## 5. Phase 5 — Frontend
 

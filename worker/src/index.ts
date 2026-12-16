@@ -38,6 +38,7 @@ import {
   handleBillingProducts,
   handleBillingStatus,
 } from './routes/billing';
+import { handleBillingReconcile } from './routes/billingReconcile';
 
 export { WorkspaceLockDO } from './do/WorkspaceLockDO';
 
@@ -103,6 +104,8 @@ export default {
         response = await handleBillingLicenseSubmit(request, env);
       } else if (pathname === '/api/billing/status' && request.method === 'GET') {
         response = await handleBillingStatus(request, env);
+      } else if (pathname === '/api/internal/billing/reconcile' && request.method === 'POST') {
+        response = await handleBillingReconcile(request, env);
       } else if (
         pathname.startsWith('/api/console/data-connections') ||
         pathname.startsWith('/api/data/')
