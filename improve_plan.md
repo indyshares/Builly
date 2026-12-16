@@ -127,3 +127,7 @@ Frontend (public) already reads `VITE_GUMROAD_MONTHLY_URL` / `VITE_GUMROAD_YEARL
 - `npm run cf:build` + deploy Worker.
 - Remote D1/Supabase unchanged (no destructive changes).
 - improve_plan.md checkboxes ticked as phases complete.
+
+Deployed 2026-12-16: Worker version `086a4869-b4a9-4855-92f8-60c8e1a5b35b` (builly-project). Smoke-tested live: `/api/health` 200, `/api/billing/products` 503 BILLING_CONFIG_MISSING, `/api/billing/status` 401 without session, reconcile 503 until CRON_SECRET is set.
+Owner actions remaining before launch: set real `GUMROAD_PRODUCT_ID_MONTHLY/YEARLY` + distinct checkout URLs, `npx wrangler secret put CRON_SECRET`, create the daily cronjob.org job, and verify once with a live Gumroad test purchase.
+
